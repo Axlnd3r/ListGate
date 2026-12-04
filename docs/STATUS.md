@@ -24,7 +24,7 @@ Setup before V-00 (checked by Claude 2026-12-04):
 | U-2 Codex (Luna) | Done: "Logged in using ChatGPT" |
 | U-2 `agy` (Hydrogen) | **Redo.** Signed in, but it is the snap build (see V-00 below). Reinstall with the official script, then sign in again |
 | U-2 bubblewrap (Codex sandbox) | **Open:** `sudo apt install -y bubblewrap` |
-| U-2 OpenCode (DeepSeek) | **Open.** The user has OpenCode Go, but `opencode auth list` in WSL shows "No authenticated integrations". After sign-in, Claude sets `"model": "opencode-go/deepseek-v4.1-flash"` in `~/tenmon/deepseek/opencode.json` |
+| U-2 OpenCode (DeepSeek) | **Half done.** Signed in (`OpenCode  Personal  stored`), but `opencode models` lists only 10 free `opencode/*` models and no `opencode-go/*`, also with a fresh server. So the Go subscription is not on this credential, likely another workspace or account. After the switch, Claude sets `"model": "opencode-go/deepseek-v4.1-flash"` in `~/tenmon/deepseek/opencode.json`. The OpenCode background service already runs with Node 24 first on PATH |
 | PR `ops → main` | Done: PR #1 merged as a merge commit (`10f54b5`, 2026-12-04); `main` now has the current `AGENTS.md` |
 
 **V-00 first attempt (2026-12-04, blocked; no files changed, no branch pushed).** Root causes, found by Claude in WSL:
