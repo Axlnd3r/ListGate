@@ -24,6 +24,6 @@ Setup before V-00 (checked by Claude 2026-12-04):
 | U-2 Codex (Luna) | Done: "Logged in using ChatGPT" |
 | U-2 `agy` (Hydrogen) | Done: `agy models` lists `gemini-4-hydrogen-high` (agy 1.5.23); launcher dry run OK for hydrogen and luna |
 | U-2 OpenCode (DeepSeek) | **Open.** The user has OpenCode Go, but `opencode auth list` in WSL shows "No authenticated integrations". After sign-in, Claude sets `"model": "opencode-go/deepseek-v4.1-flash"` in `~/tenmon/deepseek/opencode.json` |
-| PR `ops → main` | **Open, and required before V-00.** `AGENTS.md` on `main` still describes the OpenBot orchestrator and tells workers to `git checkout ops`, which conflicts with `docs/workers/*.md`. Merge with "Create a merge commit" (not squash), so `ops` and `main` keep one history |
+| PR `ops → main` | Done: PR #1 merged as a merge commit (`10f54b5`, 2026-12-04); `main` now has the current `AGENTS.md` |
 
 Sponsors: OrbitFlare access granted (user, 2026-12-04; end date of the free week still to note). Helius Developer plan requested, pending; the free key works meanwhile. CoinGecko Analyst key: form closes 12 Dec 23:59 UTC.
