@@ -112,3 +112,8 @@ Newest last. Each entry: what was decided, why, and what it replaced. Claude kee
   - $25,000 at +25% → capital $2,950.85 ✓;
   - `L` = $311.5295 (the BLUEPRINT said "≈ $311" ✓).
   - Under the keeper's 90 s median, a $1,000-deep PumpSwap pool with 0.25% quote fees has a cheapest attack of about $4.60 for a 5% move. That puts the max safe perps position at about $30.65 (S = 3).
+- **OpenBot facts checked** in the CopilotKit/OpenBot docs (main branch, read 2026-12-04). Detail and sources: `docs/TEAM.md` §6.5. Three corrections to earlier advice:
+  1. **Retracted:** "store the GitHub token in the OpenBot vault". The docs say no bot sees the vault, so a vault token cannot give a bot `git push`.
+  2. Commands a bot runs on its own computer do not trigger approvals by default. The GitHub rulesets are therefore the real guard against a push to `main`, and bots get no deploy or posting credentials.
+  3. No built-in orchestrator role is documented. The orchestrator is a normal bot granted the three workers through `message_bot`, with a paste fallback.
+- **New verify card V-00**, a smoke test for each bot, runs before everything else. Why: git access, network egress and per-bot model choice are not documented, and every later card depends on them. DeepSeek is not a named provider, so V-00 also confirms which model each bot really runs.

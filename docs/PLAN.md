@@ -53,6 +53,7 @@
 
 | Card | Question | Owner | Needed by |
 |---|---|---|---|
+| V-00 | Smoke test, one per bot (`V-00-<bot>`), **before any other card**. Report: the model name shown by OpenBot; the `git --version`, `node -v`, `pnpm -v` (via corepack if missing) and `python3 --version` outputs. Clone the repo, push an empty commit to `w/<bot>/T-00`, then delete that remote branch. Commit the note `docs/research/verify/V-00-<bot>.md` to `ops`, which proves `ops` write access. List any blocked network host and how git credentials reached the computer. Never push to `main`, and never paste a token into chat | all four bots | everything |
 | V-01 | PumpSwap: pool and vault layout; how reserves are read (vault balances, any fee accrual to subtract); fee rule mapped to this plan's `FeeModel` (`side`, `lpBps`, `otherBps`, including creator fees); where fee values live on-chain | DeepSeek | Task 5 |
 | V-02 | CoinGecko: base URL and auth header for the Analyst/demo key; exact paths and params for token pools, pool by address, and token price by mint on Solana; the `dex` id for PumpSwap; rate limits; the attribution text and link | Luna | Task 4 |
 | V-03 | pm-AMM devnet: SDK package and version; exact signatures of `createMarket`, `resolveMarket` and the market account fields (`endTs`, vault); minimum deposit; name length limit; faucet; burner link format; the web3.js major version it uses | Hydrogen | Task 14 |
@@ -63,7 +64,8 @@
 
 | Task | Title | Lane | Owner | Gated | Depends on | Target |
 |---|---|---|---|---|---|---|
-| V-01 | PumpSwap facts | verify | deepseek | no | — | 4 Dec |
+| V-00 | Smoke test (each bot) | verify | all | no | U-1 | 4 Dec, first |
+| V-01 | PumpSwap facts | verify | deepseek | no | V-00 | 4 Dec |
 | V-02 | CoinGecko facts | verify | luna | no | — | 4 Dec |
 | V-03 | pm-AMM facts | verify | hydrogen | no | — | 4 Dec |
 | V-05 | percolator keeper facts | verify | luna | no | — | 5 Dec |

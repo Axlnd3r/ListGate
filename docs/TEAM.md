@@ -245,11 +245,31 @@ For every task:
 Copy every endpoint, parameter, limit and number from the official docs and cite the URL in a code comment or in your note. Never invent one. If you cannot confirm something, write UNVERIFIED and stop. Show "Data: CoinGecko" with a link wherever CoinGecko data appears. No precision math, no on-chain code, nothing security-critical: if a card asks for that, stop and say so. Never touch main, other lanes, or keys.
 ```
 
-### 6.5 OpenBot settings
+### 6.5 OpenBot settings (checked against the CopilotKit/OpenBot docs, 2026-12-04)
 
-- **Approvals on** for: deploys, sending messages or email, purchases, posting anywhere, and issues or PRs on other repos.
-- **GitHub:** a fine-grained token limited to the TenMon repo (contents and pull requests: read and write), stored in the OpenBot vault, never in chat.
-- **Model keys:** DeepSeek, Gemini (Google AI Studio) and OpenAI keys in the OpenBot vault, each account with a **spending cap**.
+Sources: `README.md`, `docs/coworkers.md`, `docs/how-openbot-works.md`, `docs/approvals.md`, `docs/architecture.md` and `docs/configuration.md` in github.com/CopilotKit/OpenBot (main branch, read 2026-12-04). If the user's OpenBot edition behaves differently, the user's screen wins.
+
+- **Hand-off.** The docs describe no built-in orchestrator role. One bot asks another with `message_bot`, and only bots it has been granted ("Bots it can ask"). The documented defaults are one hop deep and three hand-offs per run.
+  - Make the orchestrator a normal bot named Orchestrator and grant it the three workers.
+  - If a long card does not fit one hand-off, use the fallback in §6.1: the orchestrator gives the user the message to paste into the worker's own chat.
+- **Approvals.** They cover deleting, sending to people, sharing, posting, paying and account changes, recognized by tool name. **Commands a bot runs on its own computer (`git push`, `vercel`, `curl`) do not ask by default.**
+  - GitHub rulesets on `main` and `ops` are the real guard. Set them up before any bot gets git access.
+  - Give bots no deploy, social or payment credentials.
+- **Vault.** "No Bot sees what is in it."
+  - A GitHub token stored in the vault does not give a bot `git push`. Git access must reach each bot's computer another way; V-00 finds out which:
+    - the GitHub app link;
+    - an operator-set environment variable such as `COMPUTER_SHELL_ENV`;
+    - a credential the user types into the bot's terminal.
+  - Never paste a token into chat.
+- **Computers.** A person's bots share one computer unless "Isolated" is ticked. Tick "Isolated" on all four bots, so each has its own toolchain and its own git checkout.
+- **Network.** Each computer filters outbound traffic.
+  - The bots need GitHub, the npm, PyPI and Rust registries, the Solana and Anchor installers, the doc sites in the verify cards, and the Solana mainnet (read) and devnet RPCs.
+  - V-00 reports any blocked host.
+- **Models.**
+  - Documented providers: OpenAI (the default), Anthropic, Google (via `BOT_PROVIDER`), and one OpenAI-compatible endpoint (`OPENAI_BASE_URL`). DeepSeek is not named.
+  - Choosing a model per bot is not documented. There is a per-conversation model picker and team-level provider settings.
+  - V-00 confirms each bot really runs on its intended model. If DeepSeek cannot run alongside the others, Claude moves the CORE and CHAIN lanes.
+- **Spending caps** on every model account.
 - **Least privilege:** workers do not get the CoinGecko, Helius or OrbitFlare keys unless a card needs one. Tests run from recorded fixtures.
 
 ## 7. Known risks of this setup
