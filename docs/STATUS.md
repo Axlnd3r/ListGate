@@ -8,7 +8,7 @@ Lifecycle: TODO → IN_PROGRESS → CLAUDE_REVIEW → (CHANGES → IN_PROGRESS) 
 | V-00 | Smoke test | hydrogen | `w/hydrogen/V-00` | MERGED to `ops` (`a8fc393`) | 2026-12-04 |
 | V-00 | Smoke test | luna | `w/luna/V-00` | MERGED to `ops` (`a8fc393`), after one fix round | 2026-12-04 |
 | V-01 | PumpSwap facts | deepseek | `w/deepseek/V-01` | IN_PROGRESS (branch exists; not reported yet) | 2026-12-04 |
-| T-01 | Workspace scaffold | hydrogen | `w/hydrogen/T-01` | APPROVED, waiting for the user's PR merge to `main` | 2026-12-04 |
+| T-01 | Workspace scaffold | hydrogen | `w/hydrogen/T-01` | MERGED to `main` (PR #2, `c5a0f6e`; CI green on PR and on `main`) | 2026-12-04 |
 | V-03 | pm-AMM facts | hydrogen | `w/hydrogen/V-03` | TODO (next) | 2026-12-04 |
 | V-02 | CoinGecko facts | luna | `w/luna/V-02` | MERGED to `ops` (attribution text corrected by Claude, see DECISIONS) | 2026-12-04 |
 | V-05 | percolator keeper facts | luna | `w/luna/V-05` | TODO (next) | 2026-12-04 |
@@ -46,7 +46,7 @@ Fixes:
 - Claude: the launcher now passes the Codex sandbox flags and refuses to start without bubblewrap or with the snap agy.
 - User: install bubblewrap; replace the snap with the official agy script and sign in again; `opencode auth login`; then rerun V-00 with `tenmon` only.
 
-Sponsors: OrbitFlare access granted; free week ends about 11 Dec 2026 (user, 2026-12-04). Plans: ChatGPT free (Luna), OpenCode free (DeepSeek). Helius Developer plan requested, pending; the free key works meanwhile. CoinGecko Analyst key: form closes 12 Dec 23:59 UTC.
+Sponsors: OrbitFlare access granted; free week ends about 11 Dec 2026 (user, 2026-12-04). Plans: ChatGPT free (Luna), OpenCode free (DeepSeek). CoinGecko Analyst key received (user, 2026-12-04); all keys go in WSL `~/.config/tenmon/.env` (DECISIONS). If a worker hits its quota, Claude takes the card over (DECISIONS). Helius Developer plan requested, pending; the free key works meanwhile. CoinGecko Analyst key: form closes 12 Dec 23:59 UTC.
 
 T-01 review (Claude, 2026-12-04). Rerun in a fresh WSL clone: `pnpm install --frozen-lockfile` passed ("Lockfile passes supply-chain policies"), `pnpm typecheck` exit 0, `pnpm test` 2 files / 2 tests passed. Versions: pnpm 12.26.0, TypeScript 5.9.3, vitest 5.1.2, `@solana/web3.js` 1.99.0. Accepted deviations: TypeScript 5.9 instead of 7 (web3.js peer range), `@types/node` in `@tenmon/data`, and `allowBuilds` false for the optional native `bufferutil`/`utf-8-validate` (no install scripts run). `pnpm audit`: 4 moderate, 0 high.
 

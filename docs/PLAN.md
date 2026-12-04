@@ -243,7 +243,8 @@ Paths, headers and the PumpSwap `dexId` come from the V-02 note; cite its URL in
   - a second call within the TTL does not call `fetch`;
   - a 429 response throws `CoinGeckoError` with `status === 429` and returns no data (Review Focus 2);
   - the API key is sent in the header and never appears in an error message.
-- [ ] Live smoke test, skipped unless `TENMON_LIVE=1`.
+- [ ] Live smoke test, skipped unless `TENMON_LIVE=1`. It reads `COINGECKO_API_KEY` and `COINGECKO_BASE_URL` from `process.env` only. Never load or open an env file yourself. Claude runs it in review with the user's key.
+- [ ] Fixtures (added 2026-12-04): you have no key, so record them from GeckoTerminal's public API (`https://api.geckoterminal.com/api/v2`, same paths without the `/onchain` prefix, no key). CoinGecko serves the same on-chain data through `/onchain`. Keep the 30 calls/min limit. Write `packages/data/fixtures/coingecko/SOURCES.md` with each fixture's URL and UTC time. That the GeckoTerminal and CoinGecko response shapes are the same is **UNVERIFIED** until Claude's live smoke test passes; say so in the report.
 - [ ] Verify: `pnpm install --frozen-lockfile && pnpm --filter @tenmon/data typecheck && pnpm --filter @tenmon/data test`.
 
 ### Task 5 (T-05): PumpSwap reader

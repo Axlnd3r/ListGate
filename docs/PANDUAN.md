@@ -134,7 +134,21 @@ Aturannya:
 
 - [x] **OrbitFlare**: akses sudah didapat (4 Des). Catat tanggal berakhirnya paket gratis dari dashboard OrbitFlare dan beri tahu Claude.
 - [ ] **Helius**: daftar di dashboard.helius.dev, lalu kirim email akun lewat Telegram ke **@bradyowen** untuk minta Developer plan gratis 1 bulan. *(Sedang diproses, 4 Des. Kunci gratisnya sudah bisa dipakai sambil menunggu.)*
-- [ ] **Kunci Analyst CoinGecko**: isi form akses dari halaman track CoinGecko **sebelum 12 Des 23:59 UTC (13 Des 06:59 WIB)**.
+- [x] **Kunci Analyst CoinGecko**: sudah diterima (4 Des).
+
+**Tempat semua kunci:** satu file di WSL, `~/.config/tenmon/.env`. File ini di luar folder repo, dan semua pekerja dilarang membukanya.
+1. Di terminal Ubuntu: `mkdir -p ~/.config/tenmon && nano ~/.config/tenmon/.env`. Pakai `nano`, bukan `echo`, supaya kunci tidak tercatat di riwayat terminal.
+2. Isi seperti ini, lalu simpan (Ctrl+O, Enter, Ctrl+X):
+   ```
+   COINGECKO_API_KEY=<kunci Analyst>
+   COINGECKO_BASE_URL=https://pro-api.coingecko.com/api/v3
+   ORBITFLARE_RPC_URL=<URL RPC dari dashboard OrbitFlare>
+   ORBITFLARE_WS_URL=<URL WebSocket dari dashboard OrbitFlare>
+   MAINNET_RPC_URL=<sama persis dengan ORBITFLARE_RPC_URL untuk sekarang>
+   HELIUS_API_KEY=<menyusul>
+   ```
+3. Kunci file-nya: `chmod 600 ~/.config/tenmon/.env`.
+4. **Jangan** taruh kunci di folder `~/tenmon/...` atau `/mnt/c/.../ListGate`, dan jangan pernah tempel kunci di chat mana pun.
 - [ ] **Daftar di hackathon Solana**: hackathons.solana.com, halaman *Perps and Prediction Markets*.
 - [x] **Ruleset GitHub** untuk `main` dan `ops` (bagian 4, langkah 1). Dicek Claude 4 Des.
 - [ ] **Login OpenCode** di WSL (bagian 4, langkah 2).
