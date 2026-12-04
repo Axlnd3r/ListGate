@@ -5,8 +5,8 @@ Lifecycle: TODO → IN_PROGRESS → CLAUDE_REVIEW → (CHANGES → IN_PROGRESS) 
 | Card | Title | Worker | Branch | State | Updated (UTC) |
 |---|---|---|---|---|---|
 | V-00 | Smoke test | deepseek | `w/deepseek/V-00` | TODO | 2026-12-04 |
-| V-00 | Smoke test | hydrogen | `w/hydrogen/V-00` | BLOCKED (setup, see below) | 2026-12-04 |
-| V-00 | Smoke test | luna | `w/luna/V-00` | BLOCKED (setup, see below) | 2026-12-04 |
+| V-00 | Smoke test | hydrogen | `w/hydrogen/V-00` | TODO (setup fixed; a run typed inside agy refused correctly) | 2026-12-04 |
+| V-00 | Smoke test | luna | `w/luna/V-00` | CHANGES (`docs/tasks/V-00.md`; the run happened in Claude's folder with Node 18) | 2026-12-04 |
 
 Queue after V-00, from the `docs/PLAN.md` schedule:
 
@@ -22,9 +22,10 @@ Setup before V-00 (checked by Claude 2026-12-04):
 |---|---|
 | U-1 GitHub rulesets | Done. `main`: deletion, non_fast_forward, pull_request; `ops`: deletion, non_fast_forward (public rules API) |
 | U-2 Codex (Luna) | Done: "Logged in using ChatGPT" |
-| U-2 `agy` (Hydrogen) | **Redo.** Signed in, but it is the snap build (see V-00 below). Reinstall with the official script, then sign in again |
-| U-2 bubblewrap (Codex sandbox) | **Open:** `sudo apt install -y bubblewrap` |
-| U-2 OpenCode (DeepSeek) | **Half done.** Signed in (`OpenCode  Personal  stored`), but `opencode models` lists only 10 free `opencode/*` models and no `opencode-go/*`, also with a fresh server. So the Go subscription is not on this credential, likely another workspace or account. After the switch, Claude sets `"model": "opencode-go/deepseek-v4.1-flash"` in `~/tenmon/deepseek/opencode.json`. The OpenCode background service already runs with Node 24 first on PATH |
+| U-2 `agy` (Hydrogen) | Done: the snap was removed and the official script installed `~/.local/bin/agy` 1.5.24; `agy models` lists Hydrogen |
+| U-2 bubblewrap (Codex sandbox) | Done: `/usr/bin/bwrap` |
+| Launcher dry run | All three pass (2026-12-04) |
+| U-2 OpenCode (DeepSeek) | Done. Signed in (`OpenCode  Personal`), free account with no Go subscription (user, 2026-12-04). Claude set `"model": "opencode/deepseek-v4.1-flash-free"` in `~/tenmon/deepseek/opencode.json`; `opencode debug config` accepts it, and the launcher dry run passes. The OpenCode background service runs with Node 24 first on PATH |
 | PR `ops → main` | Done: PR #1 merged as a merge commit (`10f54b5`, 2026-12-04); `main` now has the current `AGENTS.md` |
 
 **V-00 first attempt (2026-12-04, blocked; no files changed, no branch pushed).** Root causes, found by Claude in WSL:

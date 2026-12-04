@@ -76,7 +76,7 @@ Pekerja memakai akun GitHub Anda untuk push, jadi pagar ini yang mencegah salah 
 **Langkah 2: login OpenCode (untuk DeepSeek)**
 DeepSeek dijalankan lewat OpenCode dengan akun OpenCode Anda, jadi tidak perlu API key DeepSeek.
 1. Buka terminal **Ubuntu (WSL)** dan ketik `opencode auth login`.
-2. Pilih **OpenCode**, lalu login dengan akun OpenCode Anda yang berlangganan **Go** (biasanya lewat browser). Cara lain: ketik `opencode`, lalu `/connect` → **OpenCode**.
+2. Pilih **OpenCode**, lalu login dengan akun OpenCode Anda (gratis; biasanya lewat browser). Cara lain: ketik `opencode`, lalu `/connect` → **OpenCode**.
 3. Bilang ke Claude: **"opencode sudah login"**. Claude akan mencari nama model DeepSeek V4.1 Flash di akun Anda dan memasangnya.
 
 **Langkah 3: pasang dan masuk ke Antigravity dan Codex (di terminal WSL)**
