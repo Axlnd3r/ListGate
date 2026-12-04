@@ -1,6 +1,6 @@
 # TenMon M0–M3 Implementation Plan
 
-> **For the orchestrator:** turn each Task below into one card (`docs/TEAM.md` §5), in the order of the schedule table. Copy files, interfaces, tests, vectors and the verification command **verbatim**. The workers are OpenBot bots, not Claude subagents. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For workers:** each Task below is one card, and so is each row of the "Verify cards" table. Claude, the manager, names which card you do, and the user starts you with its id (`docs/TEAM.md` §3). Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** by 8 Dec 12:00 UTC, a live web app where anyone pastes a Solana token or PumpSwap pool and gets the cost to fake its price, a PASS/WARN/FAIL verdict and a max safe market size. The verdict is published to a devnet board program, and gated pm-AMM devnet markets are sized by it.
 
@@ -35,36 +35,36 @@
 
 ---
 
-## How the orchestrator runs this plan
+## How this plan runs
 
-- **Pre-approval.** Claude approves every gated card that copies its Task from this plan unchanged. Write on such a card: `approved: PLAN.md Task N (Claude, 2026-12-04)`. Any change to files, interfaces, tests or vectors needs a fresh Claude approval.
+- **Approval.** Claude approves every Task here as written (2026-12-04), gated or not. Files, interfaces, tests or vectors change only through a fix list from Claude (`docs/tasks/<card>.md` on `ops`).
 - **Standard cycle for every Task:**
   1. Write the failing tests listed.
   2. Run the verification command and see it fail for the stated reason.
   3. Implement the listed signatures.
   4. Run the verification command and see it pass.
-  5. Commit on `w/<owner>/T-xx` and push. Append the report to the card on `ops`.
+  5. Commit on `w/<owner>/<card>`. The last commit is the report, `<card>: report` (AGENTS.md). Push the branch.
 - **Verification commands** start from a clean checkout of the task branch and always begin with `pnpm install --frozen-lockfile`. Exception: Task 1 creates the lockfile.
 - **Tolerance in math tests.** Vectors below have 15 significant digits. Assert a relative difference ≤ `1e-12`. For an expected 0, assert an absolute value ≤ `1e-30`. Helper: `close(actual: Decimal, expected: string, rel = "1e-12")`.
-- **Docs PRs.** After Task 10 is merged, the orchestrator opens a PR `ops → main`, and again before submission.
+- **Docs PRs.** Claude asks the user to merge a PR `ops → main` whenever `AGENTS.md` or the worker instructions change, and again before submission.
 - **Lockfile conflicts** (`pnpm-lock.yaml`): rebase the task branch on `main` and run `pnpm install`. Never hand-edit the lockfile.
 
 ### Verify cards (facts needed before the Tasks that use them)
 
 | Card | Question | Owner | Needed by |
 |---|---|---|---|
-| V-00 | Smoke test, one per bot (`V-00-<bot>`), **before any other card**. Report: the model name shown by OpenBot; the `git --version`, `node -v`, `pnpm -v` (via corepack if missing) and `python3 --version` outputs. Clone the repo, push an empty commit to `w/<bot>/T-00`, then delete that remote branch. Commit the note `docs/research/verify/V-00-<bot>.md` to `ops`, which proves `ops` write access. List any blocked network host and how git credentials reached the computer. Never push to `main`, and never paste a token into chat | all four bots | everything |
+| V-00 | Smoke test, one per worker, **before any other card**. Write the note `docs/research/verify/V-00-<worker>.md` with: the model name your CLI shows; the output of `git --version`, `node -v` (must be 24.x), `pnpm -v` and `python3 --version`; and confirmation that `git show origin/ops:AGENTS.md` works. Push the branch `w/<worker>/V-00` with only that note. List anything that failed. Never push to `main` or `ops` | each worker | everything |
 | V-01 | PumpSwap: pool and vault layout; how reserves are read (vault balances, any fee accrual to subtract); fee rule mapped to this plan's `FeeModel` (`side`, `lpBps`, `otherBps`, including creator fees); where fee values live on-chain | DeepSeek | Task 5 |
 | V-02 | CoinGecko: base URL and auth header for the Analyst/demo key; exact paths and params for token pools, pool by address, and token price by mint on Solana; the `dex` id for PumpSwap; rate limits; the attribution text and link | Luna | Task 4 |
 | V-03 | pm-AMM devnet: SDK package and version; exact signatures of `createMarket`, `resolveMarket` and the market account fields (`endTs`, vault); minimum deposit; name length limit; faucet; burner link format; the web3.js major version it uses | Hydrogen | Task 14 |
-| V-04 | Toolchain in DeepSeek's OpenBot computer: Rust, Solana CLI and Anchor versions; does a hello-world `anchor build` plus `anchor test` on localnet pass? | DeepSeek | Task 12 |
+| V-04 | Toolchain in WSL (DeepSeek's clone). Install the Solana CLI and Anchor from their official docs (ask the user before each install command), and record the versions and exact commands. Does a hello-world `anchor build` plus `anchor test` on localnet pass? Do it in a temp folder outside the repo | DeepSeek | Task 12 |
 | V-05 | percolator keeper (`dcccrypto/percolator-oracle-keeper`, `dcccrypto/percolator-launch`): median window, sample cadence, circuit-breaker parameters, engine mark clamp in bps per slot, `MIN_POOL_LIQUIDITY_USD`. Cite file and commit | Luna | Task 6 (labels) |
 
 ### Schedule (UTC; one active card per worker)
 
 | Task | Title | Lane | Owner | Gated | Depends on | Target |
 |---|---|---|---|---|---|---|
-| V-00 | Smoke test (each bot) | verify | all | no | U-1 | 4 Dec, first |
+| V-00 | Smoke test (each worker) | verify | all three | no | U-1, U-2 | 4 Dec, first |
 | V-01 | PumpSwap facts | verify | deepseek | no | V-00 | 4 Dec |
 | V-02 | CoinGecko facts | verify | luna | no | — | 4 Dec |
 | V-03 | pm-AMM facts | verify | hydrogen | no | — | 4 Dec |
@@ -648,8 +648,8 @@ Every number in the texts comes from a real run, with its date, or it is left ou
 
 | Step | When | What |
 |---|---|---|
-| U-1 | now | GitHub rulesets (`main`: PR required, block force push, no bypass; `ops`: block force push and deletion). Fine-grained token for the bots |
-| U-2 | now | DeepSeek, Gemini and OpenAI keys in the OpenBot vault, each capped. Local `.env` with CoinGecko, Helius and OrbitFlare keys |
+| U-1 | now | GitHub rulesets (`main`: PR required, block force push, no bypass; `ops`: block force push and deletion). Workers push with your own git credentials, so do this before the first card |
+| U-2 | now | In WSL: put the DeepSeek API key in `~/.config/tenmon/deepseek.env` (keep a small prepaid balance), and sign in once to `agy` (Google) and `codex` (ChatGPT). Fill the local `.env` with the CoinGecko, Helius and OrbitFlare keys when the live tests need them |
 | U-3 | by 6 Dec | Devnet publisher keypair at `keys/devnet-publisher.json` (git-ignored); devnet SOL from the faucet. A `data` branch worktree: `git worktree add ../TenMon-data data`, with `TENMON_DATA_DIR` pointing to it |
 | U-4 | after T-12 APPROVE | Deploy the board program to devnet (explicit yes); put the program ID in `BOARD_PROGRAM_ID` and DECISIONS |
 | U-5 | 7 Dec | Run `create`, `sample` and `resolve` for 1–2 gated markets; commit and push the `data` branch |

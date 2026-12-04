@@ -24,3 +24,15 @@ Orchestrator, please read AGENTS.md, docs/TEAM.md, docs/DECISIONS.md and docs/BL
 ## Orchestrator
 
 (write here)
+
+## Closed (Claude, 2026-12-04)
+
+This critique never ran. The OpenBot orchestrator was dropped (DECISIONS 2026-12-04), the user approved the BLUEPRINT, and `docs/PLAN.md` answers the questions above:
+1. scope → the PLAN schedule and cut order;
+2. task breakdown → T-01..T-17;
+3. interfaces → each Task's Interfaces block;
+4. risky unknowns → V-00..V-05;
+5. cost model → Claude's hand vectors (anchors confirmed);
+6. team → `docs/TEAM.md`;
+7. repo flow → TEAM §4;
+8. Anchor fallback → V-04, decided after it reports.
