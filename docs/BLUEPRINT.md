@@ -1,8 +1,8 @@
 # TenMon: Blueprint
 
-**Status: DRAFT v0 (2026-12-03). NOT APPROVED.**
-No implementation starts until the user changes this line to `APPROVED` (see §0). Before that, only verify cards (fact-finding notes, `docs/TEAM.md` §4) may run.
-Owner of this document: Claude (the brain). Manager: the OpenBot orchestrator. Workers: DeepSeek V4.1 Flash, Gemini Hydrogen, GPT-6 Luna (see `docs/TEAM.md`). Decision maker: the user.
+**Status: APPROVED (v1, 2026-12-04, by the user: §0 D1–D7 as listed below).**
+Implementation follows `docs/PLAN.md`. Any change after approval is recorded in `docs/DECISIONS.md` first.
+Owner of this document: Claude (the brain and manager). Workers: DeepSeek V4.1 Flash, Gemini 4 Hydrogen, GPT-6 Luna, running as CLIs on the user's machine (see `docs/TEAM.md`). Decision maker: the user.
 
 "TenMon" is the product name, chosen by the user on 2026-12-04. "ListGate" was the working name.
 

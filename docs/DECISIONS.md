@@ -88,3 +88,57 @@ Newest last. Each entry: what was decided, why, and what it replaced. Claude kee
 - **Discussion 01** is re-addressed to the orchestrator, with two new questions (repo flow; board program fallback if Anchor cannot run in OpenBot).
 - **Repo: `github.com/Axlnd3r/TenMon`** (user). It is public, so D5 ("public from day 1") is in effect. Before the first commit, Claude moved the protocol-specific part of the third-party oracle hypothesis out of the research notes, the BLUEPRINT, AGENTS.md and PANDUAN into `private/` (git-ignored). The generic scenario A (an atomic bundle defeats spot-at-read oracles) stays public: it is part of the product's model. Why: publishing a named, untested attack path against a live protocol before a private report would break our own disclosure rule.
 - **Line endings:** `.gitattributes` forces LF, because the user works on Windows and the bots on Linux.
+- **BLUEPRINT approved** by the user ("Ya saya setuju"), §0 as listed:
+  - D1: the name TenMon.
+  - D2: M0–M3 for 8 Dec.
+  - D3: S = 3.
+  - D4: a project devnet key as the pm-AMM resolver, disclosed.
+  - D5: public repo, already in effect.
+  - D6: Vercel for `apps/web`; resolver and sampler on the user's machine.
+  - D7: `decimal.js`, precision 50.
+
+  The orchestrator's critique (`docs/discussions/01`) and the verify cards V-01..V-04 still run. Their outcomes change the BLUEPRINT only through new entries here. Why approve before the critique: we are about a day behind M0, and the §0 choices are policy defaults the critique is unlikely to overturn.
+- **`docs/PLAN.md` written** (Claude, superpowers:writing-plans). It has 17 tasks (T-01..T-17) and 5 verify cards (V-01..V-05), with hand vectors computed by Claude. Decisions inside it:
+  - **Fee model refines BLUEPRINT §4.** `PoolState.fee` is `{ side: "input" | "quote", lpBps, otherBps }` instead of `feeBps`. The LP part stays in the reserves, which makes the closed-form push cost exact. Why: PumpSwap charges its fees in quote on both buys and sells (to be confirmed by V-01), and a single `feeBps` cannot say that.
+  - **The independent reference uses bisection**, not the closed forms. A different method, as well as a different model and language, makes parity meaningful.
+  - **The gate checks targets of 5/10/25%.** The overall verdict is the lowest ratio, and the max safe size is the minimum over targets. For pm markets, the target is the distance to the strike.
+  - **Money at stake is typed by the user** (`manual`) in M0–M3. The percolator and Kamino stake readers stay in M4.
+  - **Published evidence lives on a git branch `data`**, served from raw.githubusercontent.com. This gives content-addressed, public storage with no new paid service.
+  - **Lanes:** the board page goes to Luna; V-04 runs just before T-12, in DeepSeek's container; V-05 is new (percolator keeper parameters, Luna).
+  - **Gated cards copied verbatim from PLAN are pre-approved by Claude.** This saves one relay round per card; any change needs a fresh approval.
+  - **OHLCV chart and realized volatility move from M1 to M4.** They are not on the 8 Dec critical path.
+- **Hand-vector check of the BLUEPRINT anchors:**
+  - $1,000 at +10% → $48.8088 ✓;
+  - $25,000 at +25% → capital $2,950.85 ✓;
+  - `L` = $311.5295 (the BLUEPRINT said "≈ $311" ✓).
+  - Under the keeper's 90 s median, a $1,000-deep PumpSwap pool with 0.25% quote fees has a cheapest attack of about $4.60 for a 5% move. That puts the max safe perps position at about $30.65 (S = 3).
+- **OpenBot facts checked** in the CopilotKit/OpenBot docs (main branch, read 2026-12-04). Detail and sources: `docs/TEAM.md` §6.5. Three corrections to earlier advice:
+  1. **Retracted:** "store the GitHub token in the OpenBot vault". The docs say no bot sees the vault, so a vault token cannot give a bot `git push`.
+  2. Commands a bot runs on its own computer do not trigger approvals by default. The GitHub rulesets are therefore the real guard against a push to `main`, and bots get no deploy or posting credentials.
+  3. No built-in orchestrator role is documented. The orchestrator is a normal bot granted the three workers through `message_bot`, with a paste fallback.
+- **New verify card V-00**, a smoke test for each bot, runs before everything else. Why: git access, network egress and per-bot model choice are not documented, and every later card depends on them. DeepSeek is not a named provider, so V-00 also confirms which model each bot really runs.
+- **OpenBot dropped; Claude is the manager** (user chose option A). Why: OpenBot's personal edition on Windows documents one AI provider at a time, does not name DeepSeek, calls its local engine a macOS preview, and does not document git access for bots. Each of these could cost a day.
+  - The workers now run as official CLIs in WSL on the user's machine, each in its own clone:
+    - DeepSeek V4.1 Flash runs in Claude Code pointed at DeepSeek's Anthropic-compatible API (DeepSeek's own guide);
+    - Gemini 4 Hydrogen runs in Antigravity CLI `agy`, which replaced Gemini CLI for personal accounts on 2026-06-18;
+    - GPT-6 Luna runs in Codex CLI.
+  - The user starts each card with `tenmon <worker> <card>`, and workers push only their own branch.
+  - The report is now the worker's last commit (`<card>: report`), not an appended card section.
+  - PLAN Tasks are the cards; fix lists go to `docs/tasks/<card>.md`.
+  - Only Claude pushes to `ops`.
+  - Worker instructions live in `docs/workers/`.
+  - Discussion 01 is closed: PLAN answers it.
+  - This supersedes the 2026-12-04 OpenBot team entries.
+- **DeepSeek worker moved to OpenCode CLI** (user: "saya menggunakan deepseek dari opencode", no DeepSeek API key). OpenCode v2.4.4 runs in WSL and signs in with the user's OpenCode account. The model id is set in a git-excluded `~/tenmon/deepseek/opencode.json` once the account is signed in.
+  - OpenCode's default policy allows every action. The project config therefore makes shell commands ask, allows read-only git, and denies force pushes and pushes to `main` and `ops`.
+  - Claude Code with DeepSeek env vars is no longer used.
+- **DeepSeek runs on the user's OpenCode Go subscription** (user: "saya menggunakan akun langganan Go"). The Go docs list DeepSeek V4.1 Flash among Go models with zero data retention and no training, and give the id format `opencode-go/<model-id>`; the Go models endpoint lists `deepseek-v4.1-flash`. Expected config id: `opencode-go/deepseek-v4.1-flash`, confirmed with `opencode models` after sign-in. This replaces the "prepaid balance" cost line in TEAM §7. Not used: the free `opencode/deepseek-v4.1-flash-free` (limited time, daily cap), kept only as a fallback if Go limits are hit and the user agrees. Sources: opencode.ai/docs/go, opencode.ai/go, read 2026-12-04.
+- **Freebuff considered for DeepSeek, not used** (user asked, 2026-12-04). It is free and offers DeepSeek V4.1 Flash, but its own pages say:
+  - some models collect prompts and project data "for AI training", and that data may be sold;
+  - project text can reach ad processors;
+  - agents "can read files, run commands, and access environment variables", including outside the project;
+  - there is no documented approval step, permission config or push denylist;
+  - its Terms bar automation and let it change limits at any time.
+
+  OpenCode Go, already paid, gives the same model with zero retention, no training and our permission rules. Why it matters here: a worker that can read `.env` must not send keys to an ad-funded service, because a leaked key disqualifies the CoinGecko entry. Sources: github.com/CodebuffAI/freebuff README, freebuff.com/privacy-policy, freebuff.com/terms-of-service, read 2026-12-04.
+- **Sponsor RPC status** (user, 2026-12-04): OrbitFlare access granted; Helius Developer plan pending. No design change: code reads the generic `MAINNET_RPC_URL`, so either sponsor, or the public RPC, can fill it.

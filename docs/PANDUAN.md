@@ -1,6 +1,6 @@
 # Panduan TenMon (untuk Anda)
 
-Dokumen ini menjelaskan proyek dan cara kerjanya dengan bahasa awam. Dokumen teknisnya ada di `docs/BLUEPRINT.md`, dan itu bacaan untuk Claude dan tim bot.
+Dokumen ini menjelaskan proyek dan cara kerjanya dengan bahasa awam. Dokumen teknisnya ada di `docs/BLUEPRINT.md` dan `docs/PLAN.md`; itu bacaan untuk Claude dan para pekerja.
 
 ---
 
@@ -26,106 +26,113 @@ Contoh nyatanya kasus **Solend USDH (2022)**. Harga USDH hanya dibaca dari satu 
 
 | File / folder | Isinya | Untuk siapa |
 |---|---|---|
-| `CLAUDE.md` | Ingatan dan aturan untuk Claude (pemantik) | Claude |
-| `AGENTS.md`, `GEMINI.md` | Aturan kerja untuk semua AI di tim | orchestrator, DeepSeek, Hydrogen, Luna |
-| `docs/TEAM.md` | Struktur tim: peran, jalur kerja, branch, alur pemeriksaan, dan **teks instruksi bot OpenBot siap tempel** | Semua |
-| `docs/STATUS.md` | Papan status tugas (diisi orchestrator) | Semua |
-| `docs/discussions/` | Ruang diskusi tertulis Claude ↔ orchestrator | Claude, orchestrator |
-| `README.md` | Penjelasan publik untuk juri (bahasa Inggris) | Juri, publik |
-| `docs/BLUEPRINT.md` | Rancangan teknis lengkap (status: DRAFT) | Claude, tim bot, Anda |
+| `CLAUDE.md` | Ingatan dan aturan untuk Claude (hanya di laptop Anda, tidak ikut ke GitHub) | Claude |
+| `AGENTS.md`, `GEMINI.md` | Aturan kerja untuk semua AI di tim | Semua pekerja |
+| `docs/workers/` | Instruksi lengkap untuk tiap pekerja (DeepSeek, Hydrogen, Luna) | Pekerja |
+| `docs/TEAM.md` | Struktur tim, jalur kerja, branch, cara kerja | Semua |
+| `docs/BLUEPRINT.md` | Rancangan teknis (status: **APPROVED**) | Claude, pekerja, Anda |
+| `docs/PLAN.md` | Rencana kerja: 17 tugas + kartu verifikasi, lengkap dengan angka uji | Pekerja, Claude |
+| `docs/STATUS.md` | Papan status tugas (diisi Claude) | Semua |
 | `docs/DECISIONS.md` | Catatan keputusan: apa yang dipilih, dibuang, dan dikoreksi | Semua |
-| `docs/PANDUAN.md` | Dokumen ini | Anda |
-| `docs/tasks/` | Kartu tugas (ditulis orchestrator dari rencana Claude) | orchestrator, Hydrogen, Luna |
-| `docs/research/` | Laporan riset dan 5 catatan mentah, semua dengan sumber | Rujukan |
+| `docs/tasks/` | Daftar perbaikan dari Claude, kalau ada | Pekerja |
+| `docs/research/` | Riset dengan sumber; `verify/` berisi catatan verifikasi pekerja | Rujukan |
+| `private/` | Catatan rahasia (tidak pernah ikut ke GitHub) | Claude, Anda |
+| `README.md` | Penjelasan publik untuk juri (bahasa Inggris) | Juri, publik |
 | `.env.example` | Daftar kunci yang dibutuhkan (kosong) | Anda |
 
 ---
 
 ## 3. Siapa mengerjakan apa
 
-Bayangkan sebuah proyek konstruksi:
-
 | Peran | Siapa | Analogi | Tugasnya |
 |---|---|---|---|
-| **Pemilik** | Anda | Pemilik rumah | Memutuskan, memegang semua akun, kunci, dan anggaran; menggabungkan hasil ke `main`; satu-satunya yang boleh deploy, posting, dan submit |
-| **Otak** | Claude (Claude Code, di laptop Anda) | Arsitek kepala | Rancangan dan rumus, rencana kerja, menyetujui kartu tugas yang sensitif, **pemeriksa terakhir** semua pekerjaan |
-| **Manajer** | Orchestrator OpenBot | Mandor | Berdiskusi dengan Claude, memecah rencana jadi kartu tugas, membagi tugas ke pekerja, **pemeriksa pertama**, mengisi papan status. **Tidak menulis kode**, supaya pemeriksaannya jujur |
-| **Pekerja** | DeepSeek V4.1 Flash | Tukang hitung | Rumus inti (biaya manipulasi, putusan) dan program on-chain |
-| **Pekerja** | Gemini Hydrogen | Tukang serba bisa | Kerangka repo, pembaca data blockchain, resolver pm-AMM, logika web, dan **hitungan pembanding** (rumus yang sama ditulis terpisah untuk mengecek DeepSeek) |
-| **Pekerja** | GPT-6 Luna | Tukang cepat | Tugas sempit yang jelas: klien API CoinGecko dari dokumentasi, data uji, catatan verifikasi, teks README dan submission, teks tampilan, badge |
+| **Pemilik** | Anda | Pemilik rumah | Memutuskan; memegang akun, kunci, dan anggaran; **menjalankan tiap tugas dengan satu perintah**; klik merge; satu-satunya yang boleh deploy, posting, dan submit |
+| **Otak + manajer** | Claude (di laptop Anda) | Arsitek kepala sekaligus mandor | Rancangan, rumus, rencana; memilih tugas berikutnya untuk tiap pekerja; **memeriksa semua hasil**; mengisi papan status |
+| **Pekerja** | DeepSeek V4.1 Flash (lewat OpenCode, di WSL) | Tukang hitung | Rumus inti dan program on-chain |
+| **Pekerja** | Gemini 4 Hydrogen (lewat Antigravity CLI `agy`, di WSL) | Tukang serba bisa | Kerangka repo, pembaca data blockchain, resolver pm-AMM, web, dan **hitungan pembanding** untuk mengecek DeepSeek |
+| **Pekerja** | GPT-6 Luna (lewat Codex CLI, di WSL) | Tukang rapi | Tugas sempit yang jelas: klien CoinGecko dari dokumentasi, catatan verifikasi, teks tampilan, papan putusan, README |
 
-Alasan pembagian ini, menurut klaim pembuat tiap model (belum terbukti): **DeepSeek** melaporkan skor coding dan penalaran yang tinggi (angka dari DeepSeek sendiri), **Hydrogen** untuk coding sehari-hari yang cepat dan murah, dan **Luna** untuk tugas sempit bervolume tinggi. Setelah tiap pekerja menyelesaikan 2 tugas, orchestrator melaporkan hasil nyatanya, dan pembagian bisa digeser.
+Pembagian ini berdasarkan klaim pembuat tiap model, belum terbukti. Setelah tiap pekerja menyelesaikan 2 tugas, Claude menilai hasil nyatanya, dan pembagian bisa digeser.
 
-**Satu hal penting:** Claude tidak bisa berbicara langsung dengan bot di OpenBot. Jembatannya adalah **repo GitHub** (semua tulisan ada di file, di branch `ops`) dan **Anda** yang menyampaikan pesan singkat, misalnya "orchestrator sudah menjawab". Di dalam OpenBot, orchestrator menyerahkan tugas langsung ke ketiga pekerja.
+Ketiga pekerja bekerja di **folder salinan repo masing-masing** di WSL (`~/tenmon/deepseek`, `~/tenmon/hydrogen`, `~/tenmon/luna`), jadi mereka tidak saling mengganggu.
 
 ---
 
-## 4. Cara mulai di folder baru (langkah demi langkah)
+## 4. Persiapan sekali saja
 
-**Langkah 1: buka Claude di folder ini**
-1. Buka terminal, lalu jalankan: `cd C:\Users\User\Documents\ListGate` (nama foldernya tetap ListGate)
-2. Jalankan `claude`.
-3. Ketik: **`lanjutkan`**
+**Langkah 1: kunci branch di GitHub (wajib sebelum tugas pertama)**
+Pekerja memakai akun GitHub Anda untuk push, jadi pagar ini yang mencegah salah push ke `main`.
+1. Buka github.com/Axlnd3r/TenMon → **Settings** → **Rules** → **Rulesets** → **New ruleset** → **New branch ruleset**.
+2. Ruleset pertama:
+   - nama `main`; *Enforcement status*: **Active**;
+   - target: **Include default branch**;
+   - centang **Restrict deletions**, **Require a pull request before merging** (*required approvals*: 0), dan **Block force pushes**;
+   - **Bypass list: biarkan kosong.** Simpan.
+3. Ruleset kedua:
+   - nama `ops`; target: *Include by pattern* `ops`;
+   - centang **Restrict deletions** dan **Block force pushes**. Simpan.
+4. Bilang ke Claude: **"ruleset sudah"**. Claude akan mengeceknya dari luar.
 
-Claude otomatis membaca `CLAUDE.md`, jadi ia ingat semua yang kita bahas. Ia akan merangkum posisi terakhir lalu memandu langkah 2–5 di bawah. Ujungnya adalah persetujuan **BLUEPRINT §0**: 7 keputusan, masing-masing sudah ada rekomendasinya.
+**Langkah 2: login OpenCode (untuk DeepSeek)**
+DeepSeek dijalankan lewat OpenCode dengan akun OpenCode Anda, jadi tidak perlu API key DeepSeek.
+1. Buka terminal **Ubuntu (WSL)** dan ketik `opencode auth login`.
+2. Pilih **OpenCode**, lalu login dengan akun OpenCode Anda yang berlangganan **Go** (biasanya lewat browser). Cara lain: ketik `opencode`, lalu `/connect` → **OpenCode**.
+3. Bilang ke Claude: **"opencode sudah login"**. Claude akan mencari nama model DeepSeek V4.1 Flash di akun Anda dan memasangnya.
 
-**Langkah 2: siapkan GitHub (Claude memandu)**
-1. Buat repo **privat** dulu untuk TenMon (dijadikan publik sebelum submission).
-2. Lindungi branch `main`: wajib lewat pull request, dan hanya Anda yang boleh merge.
-3. Buat branch `ops` (papan pengumuman: semua dokumen, kartu tugas, dan status ada di sini).
-4. Buat token GitHub *fine-grained* yang hanya berlaku untuk repo ini (izin *contents* dan *pull requests*: baca-tulis). Token ini untuk bot, dan disimpan di vault OpenBot, **bukan di chat**.
+**Langkah 3: masuk ke Antigravity dan Codex (di terminal WSL)**
+1. Ketik `agy`, pilih **Google OAuth**, dan login dengan akun Google Anda. Setelah selesai, keluar dengan `/exit` atau Ctrl+C.
+2. Codex di WSL sudah login dengan ChatGPT. Kalau nanti diminta login lagi, ikuti petunjuknya.
 
-**Langkah 3: siapkan OpenBot**
-1. Masukkan API key DeepSeek, Gemini (Google AI Studio), dan OpenAI ke vault OpenBot. **Pasang batas biaya** di ketiga akun API, karena pemakaiannya dibayar per token.
-2. Tempel teks instruksi dari `docs/TEAM.md` bagian 6: §6.1 ke orchestrator, §6.2 ke DeepSeek, §6.3 ke Hydrogen, §6.4 ke Luna.
-3. Atur orchestrator supaya bisa menyerahkan tugas ke ketiga pekerja.
-4. Nyalakan **Approvals** untuk deploy, mengirim pesan atau email, pembelian, posting, dan membuka issue/PR di repo orang lain.
+**Langkah 4: uji coba ketiga pekerja (kartu V-00)**
+Buka **tiga** jendela terminal WSL dan ketik satu perintah di tiap jendela:
+```
+tenmon deepseek V-00
+tenmon hydrogen V-00
+tenmon luna V-00
+```
+Tiap pekerja akan membaca instruksinya sendiri, mengecek alat-alatnya, lalu push catatan kecil. Kalau pekerja meminta izin menjalankan perintah, baca singkat lalu setujui, asalkan tidak menyentuh `main`, kunci, atau deploy.
 
-**Langkah 4: diskusi pertama Claude ↔ orchestrator**
-1. Ke orchestrator: *"Start now: pull ops and follow your instructions, section 4."* Ia akan menjawab kritik di `docs/discussions/01` dan membagi 4 kartu verifikasi (V-01..V-04) ke pekerja. Belum ada kode produk.
-2. Setelah orchestrator selesai, ke Claude: *"orchestrator sudah menjawab di discussions/01"*.
-3. Claude menanggapi, memperbaiki BLUEPRINT, lalu meminta persetujuan Anda untuk §0.
-
-**Langkah 5: rencana kerja**
-Setelah Anda menyetujui BLUEPRINT, Claude menulis `docs/PLAN.md`. Orchestrator memecahnya menjadi kartu tugas, dan kartu yang sensitif (hitungan, on-chain, kunci, uang) disetujui Claude dulu. **Tidak ada yang menulis kode sebelum BLUEPRINT berstatus `APPROVED`.**
+**Langkah 5:** bilang ke Claude **"V-00 selesai"**, sekalian dengan pesan error kalau ada.
 
 ---
 
 ## 5. Siklus kerja untuk setiap tugas
 
 ```
-Claude: PLAN.md ─→ orchestrator: kartu tugas ─→ (kartu sensitif? Claude setujui dulu)
-                                │
-                                ▼
-       DeepSeek / Hydrogen / Luna mengerjakan di branch sendiri (w/<nama>/T-xx), lalu melapor
-                                │
-                                ▼
-            orchestrator: pemeriksaan pertama (PASS / perbaikan), buka PR ─→ Anda: "Claude, review T-xx"
-                                                                  │
-                                                                  ▼
-            Claude: pemeriksaan terakhir (APPROVE / perbaikan) ─→ Anda klik merge PR ke main
+Claude: "tugas berikutnya: Luna → V-02"
+          │
+          ▼
+Anda (terminal WSL): tenmon luna V-02
+          │
+          ▼
+Luna mengerjakan di branch w/luna/V-02, push, lalu bilang "V-02 selesai"
+          │
+          ▼
+Anda ke Claude: "V-02 selesai"
+          │
+          ▼
+Claude memeriksa ─→ APPROVE: Claude memberi link PR, Anda klik "Create pull request" lalu "Merge"
+                └→ Perbaikan: Claude menulis daftar perbaikan, Anda jalankan lagi: tenmon luna V-02
 ```
 
 Aturannya:
-- Kode bot hanya di-push ke **branch tugasnya sendiri**; dokumen (kartu, laporan, status) ke branch `ops`. `main` hanya digabung oleh Anda setelah Claude APPROVE.
-- Status setiap tugas terlihat di `docs/STATUS.md`.
-- Kalau Claude meminta perbaikan, perbaikannya tertulis di kartu tugas. Cukup bilang ke orchestrator: *"Claude's review of T-xx is on the card. Dispatch the fixes."*
-- Setelah 3 putaran tanpa APPROVE, Claude dan orchestrator menyusun ulang tugas itu di file diskusi.
+- Pekerja hanya push ke **branch tugasnya sendiri**. `main` hanya berubah lewat PR yang Anda merge.
+- Status setiap tugas ada di `docs/STATUS.md`.
+- Satu pekerja mengerjakan satu tugas dalam satu waktu. Ketiganya boleh jalan bersamaan.
+- Setelah 3 putaran perbaikan tanpa APPROVE, Claude memecah atau mengubah tugas itu.
 
 ---
 
 ## 6. Checklist akun dan kunci (Anda sendiri yang mengklaim)
 
-- [ ] **OrbitFlare: SEGERA.** Gratisnya hanya seminggu sejak hackathon mulai. Daftar di orbitflare.com, gabung Discord mereka, buka tiket berisi email akun dan nama hackathon (*Perps and Prediction Markets*).
-- [ ] **Helius**: daftar di dashboard.helius.dev, lalu kirim email akun lewat Telegram ke **@bradyowen** untuk minta Developer plan gratis 1 bulan.
+- [x] **OrbitFlare**: akses sudah didapat (4 Des). Catat tanggal berakhirnya paket gratis dari dashboard OrbitFlare dan beri tahu Claude.
+- [ ] **Helius**: daftar di dashboard.helius.dev, lalu kirim email akun lewat Telegram ke **@bradyowen** untuk minta Developer plan gratis 1 bulan. *(Sedang diproses, 4 Des. Kunci gratisnya sudah bisa dipakai sambil menunggu.)*
 - [ ] **Kunci Analyst CoinGecko**: isi form akses dari halaman track CoinGecko **sebelum 12 Des 23:59 UTC (13 Des 06:59 WIB)**.
 - [ ] **Daftar di hackathon Solana**: hackathons.solana.com, halaman *Perps and Prediction Markets*.
-- [ ] **GitHub**: buat repo publik untuk TenMon. Claude akan memandu, dan push hanya dilakukan dengan izin Anda.
-- [ ] Salin `.env.example` menjadi `.env`, lalu isi kuncinya. **Jangan pernah** mengirim isi `.env` ke chat mana pun.
-- [ ] **API key DeepSeek**, **API key Gemini** (Google AI Studio) dan **API key OpenAI**, masing-masing dengan **batas biaya**, disimpan di vault OpenBot.
-- [ ] **OpenBot**: orchestrator + 3 pekerja (DeepSeek, Hydrogen, Luna) dengan instruksi dari `docs/TEAM.md` §6, plus Approvals menyala.
-- [ ] **Token GitHub fine-grained** khusus repo TenMon, disimpan di vault OpenBot.
-- [ ] (Opsional) CoinGecko MCP dan Agent Skill untuk bot, supaya mereka paham API CoinGecko.
+- [x] **Ruleset GitHub** untuk `main` dan `ops` (bagian 4, langkah 1). Dicek Claude 4 Des.
+- [ ] **Login OpenCode** di WSL (bagian 4, langkah 2).
+- [ ] **Login `agy`** (bagian 4, langkah 3).
+- [ ] Salin `.env.example` menjadi `.env` saat Claude memintanya, lalu isi kuncinya. **Jangan pernah** mengirim isi `.env` ke chat mana pun.
 
 ---
 
@@ -133,9 +140,9 @@ Aturannya:
 
 | Tanggal | Target |
 |---|---|
-| 3–4 Des | Rancangan disetujui; fondasi kode; data kolam dari CoinGecko; hitungan dasar plus tes (M0) |
+| 4–5 Des | Uji pekerja (V-00); cek fakta (V-01..V-05); fondasi kode; hitungan dasar plus tes (M0) |
 | 5–6 Des | Profil oracle, 3 skenario, putusan, halaman laporan token (M1) |
-| 7 Des | Papan putusan on-chain di devnet; pasar prediksi pm-AMM yang dibatasi gerbang (M2) |
+| 6–7 Des | Papan putusan on-chain di devnet; pasar prediksi pm-AMM yang dibatasi gerbang (M2) |
 | **8 Des, 19:00 WIB** | Target submit Solana: README, screenshot, video ≤ 3 menit, link live (M3) |
 | **9 Des, 04:00 WIB** | **Batas akhir mutlak** hackathon Solana |
 | 9–15 Des | Pendalaman data CoinGecko, replay Solend USDH, pembaca Kamino (M4) |
@@ -151,7 +158,7 @@ Aturannya:
 3. Hipotesis serangan ke oracle milik protokol lain **belum terbukti**. Detailnya hanya ada di folder `private/` di laptop Anda (tidak ikut ke GitHub). Kalau kelak terbukti, laporkan diam-diam ke bug bounty protokol itu. Jangan pamerkan.
 4. **Kunci API tidak boleh bocor.** Kunci yang bocor atau hasil yang dikarang membuat Anda **didiskualifikasi** dari hackathon CoinGecko.
 5. Setiap angka di layar harus punya **sumber, waktu, dan label** (tepat / perkiraan / asumsi).
-6. Push, deploy, posting X, atau mengirim apa pun keluar **hanya dengan keputusan Anda**.
+6. Push ke `main`, deploy, posting X, atau mengirim apa pun keluar **hanya dengan keputusan Anda**.
 7. Jangan klaim didukung atau di-endorse sponsor mana pun.
 
 ---
@@ -172,18 +179,26 @@ Aturannya:
 | **Devnet / mainnet** | Jaringan uji coba (uang tes) / jaringan asli (uang sungguhan) |
 | **pm-AMM** | Mesin pasar prediksi di Solana (dari PREDICT), dipakai untuk modul pasar prediksi kita |
 | **Keeper** | Server yang rutin membaca harga lalu mengirimkannya ke blockchain |
+| **WSL** | Linux (Ubuntu) yang berjalan di dalam Windows Anda. Tempat para pekerja bekerja |
+| **Branch / PR / merge** | Cabang kerja terpisah / usulan menggabungkan cabang / tombol menggabungkannya ke `main` |
 
 ---
 
 ## 10. Kalau macet
 
 - **Bingung soal apa saja:** tanya Claude dengan bahasa biasa, misalnya "jelaskan kenapa skenario C lebih mahal".
-- **Pekerja terus gagal pada hal yang sama:** minta Claude dan orchestrator memecah tugasnya menjadi lebih kecil, atau memindahkannya ke pekerja lain.
-- **Anda kewalahan menyampaikan pesan:** cukup kirim kalimat pendek dari bagian 11, karena isi lengkapnya sudah ada di file.
+- **Pekerja error atau berhenti di tengah:** salin pesan error terakhirnya ke Claude.
+- **Pekerja terus gagal pada hal yang sama:** minta Claude memecah tugasnya, atau memindahkannya ke pekerja lain.
 - **Waktu mepet:** minta Claude memangkas lingkup. Satu irisan yang sempurna lebih baik daripada banyak fitur setengah jadi.
 
 ## 11. Template kalimat siap pakai
 
-- Ke Claude: `lanjutkan` · `review T-03` · `orchestrator sudah menjawab di discussions/01` · `cek kartu T-05 (gated)` · `merge T-03` · `jelaskan bagian X dengan bahasa awam` · `pangkas lingkup untuk 8 Des`
-- Ke orchestrator: `Pull ops, read docs/STATUS.md and continue as manager.` · `Answer docs/discussions/0N as AGENTS.md says.` · `Claude's review of T-03 is on the card. Dispatch the fixes.`
-- Ke DeepSeek/Hydrogen/Luna biasanya tidak perlu, karena orchestrator yang membagi tugas. Kalau perlu langsung: `Pull ops. Do docs/tasks/T-03-<nama>.md. Follow AGENTS.md. Report at the bottom of the card on ops.`
+- **Ke Claude:**
+  - `lanjutkan`
+  - `ruleset sudah`
+  - `V-00 selesai`
+  - `T-03 selesai`
+  - `merge T-03 sudah`
+  - `jelaskan bagian X dengan bahasa awam`
+  - `pangkas lingkup untuk 8 Des`
+- **Di terminal WSL:** `tenmon <pekerja> <kartu>`, misalnya `tenmon deepseek T-02`, `tenmon hydrogen T-01` atau `tenmon luna V-02`.
