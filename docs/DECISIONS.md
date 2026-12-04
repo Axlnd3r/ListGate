@@ -133,4 +133,12 @@ Newest last. Each entry: what was decided, why, and what it replaced. Claude kee
   - OpenCode's default policy allows every action. The project config therefore makes shell commands ask, allows read-only git, and denies force pushes and pushes to `main` and `ops`.
   - Claude Code with DeepSeek env vars is no longer used.
 - **DeepSeek runs on the user's OpenCode Go subscription** (user: "saya menggunakan akun langganan Go"). The Go docs list DeepSeek V4.1 Flash among Go models with zero data retention and no training, and give the id format `opencode-go/<model-id>`; the Go models endpoint lists `deepseek-v4.1-flash`. Expected config id: `opencode-go/deepseek-v4.1-flash`, confirmed with `opencode models` after sign-in. This replaces the "prepaid balance" cost line in TEAM §7. Not used: the free `opencode/deepseek-v4.1-flash-free` (limited time, daily cap), kept only as a fallback if Go limits are hit and the user agrees. Sources: opencode.ai/docs/go, opencode.ai/go, read 2026-12-04.
+- **Freebuff considered for DeepSeek, not used** (user asked, 2026-12-04). It is free and offers DeepSeek V4.1 Flash, but its own pages say:
+  - some models collect prompts and project data "for AI training", and that data may be sold;
+  - project text can reach ad processors;
+  - agents "can read files, run commands, and access environment variables", including outside the project;
+  - there is no documented approval step, permission config or push denylist;
+  - its Terms bar automation and let it change limits at any time.
+
+  OpenCode Go, already paid, gives the same model with zero retention, no training and our permission rules. Why it matters here: a worker that can read `.env` must not send keys to an ad-funded service, because a leaked key disqualifies the CoinGecko entry. Sources: github.com/CodebuffAI/freebuff README, freebuff.com/privacy-policy, freebuff.com/terms-of-service, read 2026-12-04.
 - **Sponsor RPC status** (user, 2026-12-04): OrbitFlare access granted; Helius Developer plan pending. No design change: code reads the generic `MAINNET_RPC_URL`, so either sponsor, or the public RPC, can fill it.
