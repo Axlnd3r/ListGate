@@ -76,7 +76,7 @@ Pekerja memakai akun GitHub Anda untuk push, jadi pagar ini yang mencegah salah 
 **Langkah 2: login OpenCode (untuk DeepSeek)**
 DeepSeek dijalankan lewat OpenCode dengan akun OpenCode Anda, jadi tidak perlu API key DeepSeek.
 1. Buka terminal **Ubuntu (WSL)** dan ketik `opencode auth login`.
-2. Pilih **OpenCode**, lalu login dengan akun OpenCode Anda (biasanya lewat browser).
+2. Pilih **OpenCode**, lalu login dengan akun OpenCode Anda yang berlangganan **Go** (biasanya lewat browser). Cara lain: ketik `opencode`, lalu `/connect` → **OpenCode**.
 3. Bilang ke Claude: **"opencode sudah login"**. Claude akan mencari nama model DeepSeek V4.1 Flash di akun Anda dan memasangnya.
 
 **Langkah 3: masuk ke Antigravity dan Codex (di terminal WSL)**
@@ -125,11 +125,11 @@ Aturannya:
 
 ## 6. Checklist akun dan kunci (Anda sendiri yang mengklaim)
 
-- [ ] **OrbitFlare: SEGERA.** Gratisnya hanya seminggu sejak hackathon mulai. Daftar di orbitflare.com, gabung Discord mereka, buka tiket berisi email akun dan nama hackathon (*Perps and Prediction Markets*).
-- [ ] **Helius**: daftar di dashboard.helius.dev, lalu kirim email akun lewat Telegram ke **@bradyowen** untuk minta Developer plan gratis 1 bulan.
+- [x] **OrbitFlare**: akses sudah didapat (4 Des). Catat tanggal berakhirnya paket gratis dari dashboard OrbitFlare dan beri tahu Claude.
+- [ ] **Helius**: daftar di dashboard.helius.dev, lalu kirim email akun lewat Telegram ke **@bradyowen** untuk minta Developer plan gratis 1 bulan. *(Sedang diproses, 4 Des. Kunci gratisnya sudah bisa dipakai sambil menunggu.)*
 - [ ] **Kunci Analyst CoinGecko**: isi form akses dari halaman track CoinGecko **sebelum 12 Des 23:59 UTC (13 Des 06:59 WIB)**.
 - [ ] **Daftar di hackathon Solana**: hackathons.solana.com, halaman *Perps and Prediction Markets*.
-- [ ] **Ruleset GitHub** untuk `main` dan `ops` (bagian 4, langkah 1).
+- [x] **Ruleset GitHub** untuk `main` dan `ops` (bagian 4, langkah 1). Dicek Claude 4 Des.
 - [ ] **Login OpenCode** di WSL (bagian 4, langkah 2).
 - [ ] **Login `agy`** (bagian 4, langkah 3).
 - [ ] Salin `.env.example` menjadi `.env` saat Claude memintanya, lalu isi kuncinya. **Jangan pernah** mengirim isi `.env` ke chat mana pun.

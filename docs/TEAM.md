@@ -88,7 +88,7 @@ Rules:
   - Python 3 and Rust from the system;
   - Solana CLI and Anchor, installed during V-04.
 - **Models:**
-  - **DeepSeek:** OpenCode CLI v2 (`opencode --prompt "<instruction>"`), signed in with the user's OpenCode account through `opencode auth login`. No DeepSeek API key is needed. The model and the permission rules live in `~/tenmon/deepseek/opencode.json`, which is excluded from git. OpenCode's default policy allows everything, so this file makes shell commands ask, allows read-only git, and denies force pushes and pushes to `main` or `ops`. The launcher sets `OPENCODE_DISABLE_CLAUDE_CODE_PROMPT=1` so the user's personal Claude instructions are not loaded. Sources: opencode.ai/docs/config, opencode.ai/docs/permissions, opencode.ai/docs/models.
+  - **DeepSeek:** OpenCode CLI v2 (`opencode --prompt "<instruction>"`), signed in with the user's OpenCode account through `opencode auth login` (or `/connect` in the TUI, then **OpenCode**). The account has an **OpenCode Go** subscription, which includes DeepSeek V4.1 Flash; Go models use the id format `opencode-go/<model-id>`, so the expected id is `opencode-go/deepseek-v4.1-flash` (Claude confirms it with `opencode models` after sign-in). If DeepSeek is missing from the list, the Go docs say to enable the **Global** region in the OpenCode Console. Fallback without Go: `opencode/deepseek-v4.1-flash-free` ("free for a limited time", daily request limit). No DeepSeek API key is needed. The model and the permission rules live in `~/tenmon/deepseek/opencode.json`, which is excluded from git. OpenCode's default policy allows everything, so this file makes shell commands ask, allows read-only git, and denies force pushes and pushes to `main` or `ops`. The launcher sets `OPENCODE_DISABLE_CLAUDE_CODE_PROMPT=1` so the user's personal Claude instructions are not loaded. Sources: opencode.ai/docs/config, opencode.ai/docs/permissions, opencode.ai/docs/models.
   - **Hydrogen:** `agy --model gemini-4-hydrogen-high -i "<instruction>"`, signed in with the user's Google account. Antigravity CLI replaced Gemini CLI for personal accounts on 18 Jun 2026. Sources: antigravity.google/download, antigravity.google/docs/cli/headless.
   - **Luna:** `codex -m gpt-6-luna "<instruction>"`, signed in with ChatGPT. Source: learn.chatgpt.com/codex/models.
 - **Approvals:** keep each CLI's default mode, which asks before risky commands. Never use the skip-permissions flags.
@@ -101,8 +101,9 @@ Each worker's full instructions are in `docs/workers/deepseek.md`, `docs/workers
 ## 7. Known risks
 
 - **Vendor claims are not proof.** The re-check after two cards per worker is how we find out.
-- **DeepSeek runs through OpenCode's model service** (the user's OpenCode account; Go subscription or pay-per-token). Its usage counts against that account's limits.
+- **DeepSeek runs through OpenCode Go** (the user's subscription). Its usage counts against the Go limits: a per-model monthly allowance (DeepSeek V4.1 Flash: $100 of usage on Go), of which at most 20% per 5-hour window and 50% per week (reset Monday 00:00 UTC). At a limit, the docs offer a free model or paid Extra Usage; we take neither without the user's yes. Privacy per the Go docs: zero data retention, no training; the DeepSeek ZDR agreement is renewed monthly and valid through 31 Dec 2026. Sources: opencode.ai/docs/go, opencode.ai/go (read 2026-12-04).
 - **Knowledge cutoffs differ** (Hydrogen: March 2026). Every worker reads the docs and never codes an API from memory (AGENTS.md rule 1).
 - **The user starts every card.** That costs one line per card, but it keeps a human in the loop.
-- **Costs:** DeepSeek is a prepaid balance (top up a small amount); Google and ChatGPT use plan quotas.
+- **Costs:** DeepSeek uses the OpenCode Go subscription ($10/month); Google and ChatGPT use plan quotas. No pay-per-token top-up.
+- **Sponsor RPCs:** code reads the generic `MAINNET_RPC_URL`, so the OrbitFlare free week can end without breaking anything; Helius or another RPC then takes its place.
 - **Deadline 8 Dec:** keep M0–M3 narrow.
