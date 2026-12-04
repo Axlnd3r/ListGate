@@ -79,9 +79,16 @@ DeepSeek dijalankan lewat OpenCode dengan akun OpenCode Anda, jadi tidak perlu A
 2. Pilih **OpenCode**, lalu login dengan akun OpenCode Anda yang berlangganan **Go** (biasanya lewat browser). Cara lain: ketik `opencode`, lalu `/connect` → **OpenCode**.
 3. Bilang ke Claude: **"opencode sudah login"**. Claude akan mencari nama model DeepSeek V4.1 Flash di akun Anda dan memasangnya.
 
-**Langkah 3: masuk ke Antigravity dan Codex (di terminal WSL)**
-1. Ketik `agy`, pilih **Google OAuth**, dan login dengan akun Google Anda. Setelah selesai, keluar dengan `/exit` atau Ctrl+C.
-2. Codex di WSL sudah login dengan ChatGPT. Kalau nanti diminta login lagi, ikuti petunjuknya.
+**Langkah 3: pasang dan masuk ke Antigravity dan Codex (di terminal WSL)**
+1. Pasang **bubblewrap** (alat "kurungan" yang dibutuhkan Codex): `sudo apt install -y bubblewrap`.
+2. Pasang agy dengan **cara resmi Google**, bukan lewat snap. Versi snap dibuat pihak lain, dan ia mengurung agy sehingga Node 24 dan login git tidak terlihat.
+   - `sudo snap remove antigravity-cli` (kalau sebelumnya terpasang lewat snap);
+   - `curl -fsSL https://antigravity.google/cli/install.sh | bash`;
+   - tutup lalu buka lagi terminalnya, lalu cek `command -v agy`. Hasilnya harus `/home/<nama>/.local/bin/agy`.
+3. Ketik `agy`, pilih **Google OAuth**, dan login dengan akun Google Anda. Setelah selesai, keluar dengan `/exit` atau Ctrl+C.
+4. Codex di WSL sudah login dengan ChatGPT. Kalau nanti diminta login lagi, ikuti petunjuknya.
+
+**Penting:** pekerja selalu dijalankan dengan `tenmon <pekerja> <kartu>`. **Jangan** mengetik `codex`, `agy` atau `opencode` langsung di folder `/mnt/c/.../ListGate`. Folder itu milik Claude dan berisi catatan privat.
 
 **Langkah 4: uji coba ketiga pekerja (kartu V-00)**
 Buka **tiga** jendela terminal WSL dan ketik satu perintah di tiap jendela:

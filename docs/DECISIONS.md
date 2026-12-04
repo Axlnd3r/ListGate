@@ -141,4 +141,9 @@ Newest last. Each entry: what was decided, why, and what it replaced. Claude kee
   - its Terms bar automation and let it change limits at any time.
 
   OpenCode Go, already paid, gives the same model with zero retention, no training and our permission rules. Why it matters here: a worker that can read `.env` must not send keys to an ad-funded service, because a leaked key disqualifies the CoinGecko entry. Sources: github.com/CodebuffAI/freebuff README, freebuff.com/privacy-policy, freebuff.com/terms-of-service, read 2026-12-04.
+- **V-00 first attempt blocked; worker setup hardened** (Claude, 2026-12-04, from evidence in WSL; detail in STATUS):
+  - Workers are started only with `tenmon`. The CLIs had been opened by hand in Claude's Windows folder, which holds `private/`.
+  - Codex runs with `-s workspace-write -a on-request -c approvals_reviewer=user -c sandbox_workspace_write.network_access=true` and requires bubblewrap. Why: `.git` is read-only in that sandbox, so git writes must come to the user, not to the auto-review model the user enabled globally.
+  - agy comes from Google's install script, not the community snap `antigravity-cli`. Why: the snap's strict confinement hides Node 24 and `~/.gitconfig` from the commands agy runs.
+  - These are launcher and setup changes, not product changes.
 - **Sponsor RPC status** (user, 2026-12-04): OrbitFlare access granted; Helius Developer plan pending. No design change: code reads the generic `MAINNET_RPC_URL`, so either sponsor, or the public RPC, can fill it.
