@@ -4,9 +4,16 @@ Lifecycle: TODO → IN_PROGRESS → CLAUDE_REVIEW → (CHANGES → IN_PROGRESS) 
 
 | Card | Title | Worker | Branch | State | Updated (UTC) |
 |---|---|---|---|---|---|
-| V-00 | Smoke test | deepseek | `w/deepseek/V-00` | TODO | 2026-12-04 |
-| V-00 | Smoke test | hydrogen | `w/hydrogen/V-00` | TODO (setup fixed; a run typed inside agy refused correctly) | 2026-12-04 |
-| V-00 | Smoke test | luna | `w/luna/V-00` | CHANGES (`docs/tasks/V-00.md`; the run happened in Claude's folder with Node 18) | 2026-12-04 |
+| V-00 | Smoke test | deepseek | `w/deepseek/V-00` | MERGED to `ops` (`a8fc393`) | 2026-12-04 |
+| V-00 | Smoke test | hydrogen | `w/hydrogen/V-00` | MERGED to `ops` (`a8fc393`) | 2026-12-04 |
+| V-00 | Smoke test | luna | `w/luna/V-00` | MERGED to `ops` (`a8fc393`), after one fix round | 2026-12-04 |
+| V-01 | PumpSwap facts | deepseek | `w/deepseek/V-01` | TODO (next) | 2026-12-04 |
+| T-01 | Workspace scaffold | hydrogen | `w/hydrogen/T-01` | TODO (next) | 2026-12-04 |
+| V-02 | CoinGecko facts | luna | `w/luna/V-02` | TODO (next) | 2026-12-04 |
+
+V-00 review (Claude, 2026-12-04). All three: Node v24.23.0 from nvm, pnpm 12.26.0, Python 3.12.3, git 2.43.0, `git show origin/ops:AGENTS.md` OK, push of their own branch OK, one file each, no secrets. Models seen: DeepSeek `opencode/deepseek-v4.1-flash-free`, Hydrogen "Gemini 4 Hydrogen (High)" (agy 1.5.24), Luna GPT-6 Luna (Codex 0.174.0). Process notes for the lane re-check:
+- Luna's report commit had no body, and it ran commands through `rtk`, so its quoted output was condensed. Cause: Codex loads the user's personal `~/.codex/AGENTS.md`. AGENTS.md now requires plain commands and the report body.
+- Claude replaced the home path with `~` in the `ops` copies of the notes.
 
 Queue after V-00, from the `docs/PLAN.md` schedule:
 
