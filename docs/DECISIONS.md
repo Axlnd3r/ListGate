@@ -88,3 +88,13 @@ Newest last. Each entry: what was decided, why, and what it replaced. Claude kee
 - **Discussion 01** is re-addressed to the orchestrator, with two new questions (repo flow; board program fallback if Anchor cannot run in OpenBot).
 - **Repo: `github.com/Axlnd3r/TenMon`** (user). It is public, so D5 ("public from day 1") is in effect. Before the first commit, Claude moved the protocol-specific part of the third-party oracle hypothesis out of the research notes, the BLUEPRINT, AGENTS.md and PANDUAN into `private/` (git-ignored). The generic scenario A (an atomic bundle defeats spot-at-read oracles) stays public: it is part of the product's model. Why: publishing a named, untested attack path against a live protocol before a private report would break our own disclosure rule.
 - **Line endings:** `.gitattributes` forces LF, because the user works on Windows and the bots on Linux.
+- **BLUEPRINT approved** by the user ("Ya saya setuju"), §0 as listed:
+  - D1: the name TenMon.
+  - D2: M0–M3 for 8 Dec.
+  - D3: S = 3.
+  - D4: a project devnet key as the pm-AMM resolver, disclosed.
+  - D5: public repo, already in effect.
+  - D6: Vercel for `apps/web`; resolver and sampler on the user's machine.
+  - D7: `decimal.js`, precision 50.
+
+  The orchestrator's critique (`docs/discussions/01`) and the verify cards V-01..V-04 still run. Their outcomes change the BLUEPRINT only through new entries here. Why approve before the critique: we are about a day behind M0, and the §0 choices are policy defaults the critique is unlikely to overturn.
