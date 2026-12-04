@@ -7,7 +7,8 @@ Lifecycle: TODO → IN_PROGRESS → CLAUDE_REVIEW → (CHANGES → IN_PROGRESS) 
 | V-00 | Smoke test | deepseek | `w/deepseek/V-00` | MERGED to `ops` (`a8fc393`) | 2026-12-04 |
 | V-00 | Smoke test | hydrogen | `w/hydrogen/V-00` | MERGED to `ops` (`a8fc393`) | 2026-12-04 |
 | V-00 | Smoke test | luna | `w/luna/V-00` | MERGED to `ops` (`a8fc393`), after one fix round | 2026-12-04 |
-| V-01 | PumpSwap facts | deepseek | `w/deepseek/V-01` | IN_PROGRESS (branch exists; not reported yet) | 2026-12-04 |
+| V-01 | PumpSwap facts | deepseek | `w/deepseek/V-01` | MERGED to `ops` (re-checked live by Claude; T-05 interface extended) | 2026-12-04 |
+| T-02 | Constant-product math | deepseek | `w/deepseek/T-02` | TODO (next; T-01 is on `main`) | 2026-12-04 |
 | T-01 | Workspace scaffold | hydrogen | `w/hydrogen/T-01` | MERGED to `main` (PR #2, `c5a0f6e`; CI green on PR and on `main`) | 2026-12-04 |
 | V-03 | pm-AMM facts | hydrogen | `w/hydrogen/V-03` | TODO (next) | 2026-12-04 |
 | V-02 | CoinGecko facts | luna | `w/luna/V-02` | MERGED to `ops` (attribution text corrected by Claude, see DECISIONS) | 2026-12-04 |

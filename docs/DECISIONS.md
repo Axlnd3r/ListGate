@@ -162,3 +162,18 @@ Newest last. Each entry: what was decided, why, and what it replaced. Claude kee
   - It goes through the same PR flow: the user merges.
   - For CORE math, the independent checks stay: Hydrogen's reference, the parity test and Claude's earlier hand vectors. Another worker reads the diff when it has quota.
   - This amends "Claude writes no product code unless the user asks": the user has asked, for this case.
+- **V-01 approved; T-05 interface extended** (Claude, 2026-12-04). DeepSeek's PumpSwap note was re-checked live by Claude at slot 477317664, and every decoded value matched:
+  - discriminators, pool and FeeConfig offsets, and `virtual_quote_reserves = −946809` netting `creator_fees`;
+  - FeeConfig: flat `(25, 5, 0)`, 25 tiers starting `(2, 93, 30)`, exotic `(20, 5, 5)`;
+  - GlobalConfig `(20, 5, 5)`, buyback 5000;
+  - market cap 181.5356 SOL;
+  - the ceil arithmetic of the fee events.
+
+  Decisions taken from it:
+  - the quote reserve is `quoteVault + virtual_quote_reserves` (signed);
+  - the fee comes from the Pump Fees `FeeConfig` at runtime, not from constants;
+  - `PumpSwapAccounts` gains both mints, `GlobalConfig` and `FeeConfig`, all read in the same `getMultipleAccounts` as the pool and vaults (one slot);
+  - Token-2022 mints make the fee `unverified`;
+  - the on-chain per-fee ceil rounding (≤ 1 raw unit per fee) is not modelled and is stated in the methodology. That is far below the precision of any verdict.
+
+  Why: without these, T-05 could not honestly label reserves or fees `exact`.

@@ -251,23 +251,51 @@ Paths, headers and the PumpSwap `dexId` come from the V-02 note; cite its URL in
 
 Lane DATA · Owner hydrogen · Gated no · Depends T-02, V-01
 
-**Files:** Create `packages/data/src/pumpswap/{index.ts,layout.ts,reader.ts}`, `packages/data/scripts/record-pumpswap-fixture.ts`, `packages/data/fixtures/pumpswap/<pool>.json`, `packages/data/test/pumpswap.test.ts`. Import path: `@tenmon/data/pumpswap`.
+**Source of every layout, offset and fee rule:** `docs/research/verify/V-01-pumpswap.md` on `ops` (approved by Claude 2026-12-04; re-checked live at slot 477317664). Cite it in a code comment.
 
-**Interfaces:**
+**Files:** Create `packages/data/src/pumpswap/{index.ts,layout.ts,fees.ts,reader.ts}`, `packages/data/scripts/record-pumpswap-fixture.ts`, `packages/data/fixtures/pumpswap/<pool>.json` (two pools, below), `packages/data/test/pumpswap.test.ts`. Import path: `@tenmon/data/pumpswap`.
+
+**Interfaces** (extended 2026-12-04 per V-01 §5, approved by Claude):
 - Consumes `PoolState` and `FeeModel` (Task 2).
 - Produces:
 ```ts
-export const PUMPSWAP_PROGRAM_ID: string;   // from V-01; BLUEPRINT §11 lists pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA (verify)
-export interface PumpSwapAccounts { poolOwner: string; pool: Buffer; baseVault: Buffer; quoteVault: Buffer; slot: number; at: string }
+export const PUMPSWAP_PROGRAM_ID = "pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA";      // V-01 §1
+export const PUMPSWAP_GLOBAL_CONFIG = "ADyA8hdefvWN2dbGGWFotbzWxrAvLW83WG6QCVXvJKqw";   // V-01 §1
+export const PUMP_FEE_CONFIG = "5PHirr8joyTMp9JMm6nW7hNDVyEYdkzDqazxPD7RaTjx";          // V-01 §1
+export interface RawAccount { owner: string; data: Buffer }
+export interface PumpSwapAccounts {
+  pool: RawAccount; baseVault: RawAccount; quoteVault: RawAccount;
+  baseMint: RawAccount; quoteMint: RawAccount;
+  globalConfig: RawAccount; feeConfig: RawAccount | null;
+  slot: number; at: string;
+}
 export function parsePumpSwapPool(address: string, acc: PumpSwapAccounts, quoteUsd: Sourced<Decimal>): PoolState;
 export async function readPumpSwapPool(conn: Connection, address: string, quoteUsd: (quoteMint: string) => Promise<Sourced<Decimal>>): Promise<PoolState>;
 export class NotPumpSwapPoolError extends Error {}
 ```
-`readPumpSwapPool` fetches the pool account, then both vaults in **one** `getMultipleAccounts` call, and takes `slot` from its context. Reserves are vault balances after decimals, minus anything V-01 says to subtract. They are labeled `rpc`, with that slot, `exact`. The fee is mapped to `FeeModel` per V-01: label it `exact` if read on-chain, otherwise `unverified` with a note.
+Rules:
+- **Read.** `readPumpSwapPool` fetches the pool once, only to learn the vault and mint addresses. It then makes **one** `getMultipleAccounts` call for `[pool, baseVault, quoteVault, baseMint, quoteMint, PUMPSWAP_GLOBAL_CONFIG, PUMP_FEE_CONFIG]`, takes `slot` from that call's context, and parses the pool **from that second read**, so no field mixes two slots.
+- **Owner check.** The pool owner must be `PUMPSWAP_PROGRAM_ID`, otherwise throw `NotPumpSwapPoolError`. The discriminator must be `f19a6d0411b16dbc`. Missing trailing fields on short (older) pools read as 0 / false.
+- **Reserves** (V-01 §2):
+  - `baseReserve = baseVault.amount / 10^baseDecimals`;
+  - `quoteReserve = (quoteVault.amount + virtual_quote_reserves) / 10^quoteDecimals`, where `virtual_quote_reserves` is a **signed i128** that may be negative;
+  - never subtract `protocol_fees` or `creator_fees` again;
+  - decimals and supply come from the mint accounts (offsets 44 and 36), never hardcoded;
+  - label: source `rpc`, the slot, `exact`.
+- **Fee** (V-01 §3.2–3.3, in `fees.ts`):
+  - selection: the canonical-pool check, SOL-like / USDC / exotic quote branches, tiers by market cap (effective quote reserve, mayhem-mode supply constant), the per-pool creator override, and creator fee 0 when `coin_creator` is the default pubkey;
+  - result: `FeeModel = { side: "quote", lpBps: lp, otherBps: protocol + creator }`, labeled `exact` at the slot;
+  - if `feeConfig` is `null`, use the GlobalConfig fallback and label it `unverified` with a note;
+  - if either mint's owner is the Token-2022 program, label the fee `unverified` with the note "Token-2022 mint: transfer fees not modelled". The reserves stay `exact`.
+- **Rounding.** On-chain fees round **up** per fee (ceil). `FeeModel` does not model this (≤ 1 raw unit per fee), so say so in a code comment (DECISIONS 2026-12-04).
 
-- [ ] The fixture recorder reads one real mainnet PumpSwap pool (read-only, public RPC allowed) and writes base64 account data plus slot. Commit the fixture.
+- [ ] The fixture recorder (read-only, public RPC allowed) records two real pools: the canonical pool `GseMAnNDvntR5uFePZ51yZBXzNSn7GdFPkfHwfr6d77J` and the permissionless pool `DTP27hzwHy4HiDCqNAkTsCa1dpR4Gr7Zz6ymP29J87Y8` (V-01 §3.6). For each it writes all seven accounts (owner plus base64 data) and the slot, and prints the expected reserves and fee. Commit the fixtures.
 - [ ] Tests:
-  - parsing the fixture gives the recorded reserves (compare against the values the script printed when recording);
+  - parsing each fixture gives the recorded reserves and fee (compared against the recorder's printout);
+  - the canonical fixture uses the tier from `FeeConfig`, and the permissionless one uses `flat_fees`;
+  - a negative `virtual_quote_reserves` lowers the quote reserve (a fixture byte edit in the test is fine);
+  - a default `coin_creator` gives creator 0;
+  - a Token-2022 mint owner makes the fee `unverified`;
   - `dex === "pumpswap"` and `slot` equals the fixture slot;
   - an owner other than `PUMPSWAP_PROGRAM_ID` throws `NotPumpSwapPoolError` (Review Focus 1);
   - `pushCost` on the parsed pool runs without error.
