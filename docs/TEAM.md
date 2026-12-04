@@ -65,6 +65,7 @@ Three kinds of branches:
 | `main` | Reviewed code and docs. Protected: PRs only, and only the user merges | nobody pushes directly |
 | `ops` | The shared notice board: everything under `docs/` plus `AGENTS.md`. Always the newest version of the rules, the plan, the cards and the status | Claude (via the user's machine, with the user's standing yes), the orchestrator, and workers (only their report section and their verify notes) |
 | `w/<worker>/T-xx` | One task's code, branched from `main` | only that worker |
+| `data` | Published evidence: `assumptions/<hash>.json` and `markets/<market>.*` from the publish CLI and the resolver (`docs/PLAN.md` Tasks 13–14) | the user's machine only |
 
 Rules:
 - **Read docs from `ops`, always**: `git fetch origin && git checkout ops && git pull --rebase`. Commit there with `git pull --rebase` first. Never force-push anything.

@@ -98,3 +98,17 @@ Newest last. Each entry: what was decided, why, and what it replaced. Claude kee
   - D7: `decimal.js`, precision 50.
 
   The orchestrator's critique (`docs/discussions/01`) and the verify cards V-01..V-04 still run. Their outcomes change the BLUEPRINT only through new entries here. Why approve before the critique: we are about a day behind M0, and the §0 choices are policy defaults the critique is unlikely to overturn.
+- **`docs/PLAN.md` written** (Claude, superpowers:writing-plans). It has 17 tasks (T-01..T-17) and 5 verify cards (V-01..V-05), with hand vectors computed by Claude. Decisions inside it:
+  - **Fee model refines BLUEPRINT §4.** `PoolState.fee` is `{ side: "input" | "quote", lpBps, otherBps }` instead of `feeBps`. The LP part stays in the reserves, which makes the closed-form push cost exact. Why: PumpSwap charges its fees in quote on both buys and sells (to be confirmed by V-01), and a single `feeBps` cannot say that.
+  - **The independent reference uses bisection**, not the closed forms. A different method, as well as a different model and language, makes parity meaningful.
+  - **The gate checks targets of 5/10/25%.** The overall verdict is the lowest ratio, and the max safe size is the minimum over targets. For pm markets, the target is the distance to the strike.
+  - **Money at stake is typed by the user** (`manual`) in M0–M3. The percolator and Kamino stake readers stay in M4.
+  - **Published evidence lives on a git branch `data`**, served from raw.githubusercontent.com. This gives content-addressed, public storage with no new paid service.
+  - **Lanes:** the board page goes to Luna; V-04 runs just before T-12, in DeepSeek's container; V-05 is new (percolator keeper parameters, Luna).
+  - **Gated cards copied verbatim from PLAN are pre-approved by Claude.** This saves one relay round per card; any change needs a fresh approval.
+  - **OHLCV chart and realized volatility move from M1 to M4.** They are not on the 8 Dec critical path.
+- **Hand-vector check of the BLUEPRINT anchors:**
+  - $1,000 at +10% → $48.8088 ✓;
+  - $25,000 at +25% → capital $2,950.85 ✓;
+  - `L` = $311.5295 (the BLUEPRINT said "≈ $311" ✓).
+  - Under the keeper's 90 s median, a $1,000-deep PumpSwap pool with 0.25% quote fees has a cheapest attack of about $4.60 for a 5% move. That puts the max safe perps position at about $30.65 (S = 3).
