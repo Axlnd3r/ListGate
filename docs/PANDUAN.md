@@ -82,7 +82,7 @@ DeepSeek dijalankan lewat OpenCode dengan akun OpenCode Anda, jadi tidak perlu A
 **Langkah 3: pasang dan masuk ke Antigravity dan Codex (di terminal WSL)**
 1. Pasang **bubblewrap** (alat "kurungan" yang dibutuhkan Codex): `sudo apt install -y bubblewrap`.
 2. Pasang agy dengan **cara resmi Google**, bukan lewat snap. Versi snap dibuat pihak lain, dan ia mengurung agy sehingga Node 24 dan login git tidak terlihat.
-   - `sudo snap remove antigravity-cli` (kalau sebelumnya terpasang lewat snap);
+   - `sudo snap remove --purge antigravity-cli` (kalau sebelumnya terpasang lewat snap; `--purge` ikut menghapus data login lamanya);
    - `curl -fsSL https://antigravity.google/cli/install.sh | bash`;
    - tutup lalu buka lagi terminalnya, lalu cek `command -v agy`. Hasilnya harus `/home/<nama>/.local/bin/agy`.
 3. Ketik `agy`, pilih **Google OAuth**, dan login dengan akun Google Anda. Setelah selesai, keluar dengan `/exit` atau Ctrl+C.
