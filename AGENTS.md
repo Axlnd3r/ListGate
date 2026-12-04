@@ -25,8 +25,8 @@ The team (full detail in `docs/TEAM.md`):
 1. The user starts you with one card id. Do only that card.
 2. Work on branch `w/<you>/<card>`. Touch only the files the card lists. If you need anything outside them, stop and say so in your report under "Blocked / needs decision".
 3. Tests first for every function in `packages/core`. Write the failing test, then the code.
-4. Run the card's verification command and keep the raw output.
-5. Your last commit is the report. Its message is `<card>: report`, with this body:
+4. Run the card's verification command and keep the raw output. Run commands plainly, without wrappers that shorten output (for example `rtk`), because notes and reports quote raw output. In anything you commit, write your home directory as `~`, never `/home/<name>`.
+5. Your last commit is the report. Its message is `<card>: report`, **with this body; a report commit without the body is incomplete**:
    ```
    Model: <model>   Date (UTC): <date>
    Files changed:

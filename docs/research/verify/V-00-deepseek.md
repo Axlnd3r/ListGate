@@ -4,7 +4,7 @@
 **Worker:** DeepSeek V4.1 Flash
 **CLI:** OpenCode CLI `v2.4.4`
 **Model shown by CLI:** `opencode/deepseek-v4.1-flash-free` (display name `DeepSeek V4.1 Flash Free`)
-**Clone:** `/home/matthew-a/tenmon/deepseek`
+**Clone:** `~/tenmon/deepseek`
 **Branch:** `w/deepseek/V-00` (from `origin/main` at `10f54b56cd1d38b118dd4ba6291390a8ef166ae7`)
 
 ## Question
@@ -22,7 +22,7 @@ $ git --version
 git version 2.43.0
 
 $ command -v node
-/home/matthew-a/.nvm/versions/node/v24.23.0/bin/node
+~/.nvm/versions/node/v24.23.0/bin/node
 
 $ node -v
 v24.23.0

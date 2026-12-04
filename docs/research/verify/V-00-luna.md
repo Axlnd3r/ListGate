@@ -14,7 +14,7 @@ Yes. Node 24.23.0 is available from the configured `~/.nvm` path, all required v
 
 - Model: GPT-6 Luna (Codex CLI session model).
 - `rtk git --version` — exit 0: `git version 2.43.0`
-- `rtk sh -c 'command -v node'` — exit 0: `/home/matthew-a/.nvm/versions/node/v24.23.0/bin/node`
+- `rtk sh -c 'command -v node'` — exit 0: `~/.nvm/versions/node/v24.23.0/bin/node`
 - `rtk node -v` — exit 0: `v24.23.0`
 - `rtk pnpm -v` — exit 0: `12.26.0`
 - `rtk python3 --version` — exit 0: `Python 3.12.3`

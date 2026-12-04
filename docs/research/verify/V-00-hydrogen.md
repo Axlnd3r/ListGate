@@ -21,7 +21,7 @@ $ git --version
 git version 2.43.0
 
 $ command -v node
-/home/matthew-a/.nvm/versions/node/v24.23.0/bin/node
+~/.nvm/versions/node/v24.23.0/bin/node
 
 $ node -v
 v24.23.0
