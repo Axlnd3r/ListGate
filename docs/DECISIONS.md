@@ -129,3 +129,6 @@ Newest last. Each entry: what was decided, why, and what it replaced. Claude kee
   - Worker instructions live in `docs/workers/`.
   - Discussion 01 is closed: PLAN answers it.
   - This supersedes the 2026-12-04 OpenBot team entries.
+- **DeepSeek worker moved to OpenCode CLI** (user: "saya menggunakan deepseek dari opencode", no DeepSeek API key). OpenCode v2.4.4 runs in WSL and signs in with the user's OpenCode account. The model id is set in a git-excluded `~/tenmon/deepseek/opencode.json` once the account is signed in.
+  - OpenCode's default policy allows every action. The project config therefore makes shell commands ask, allows read-only git, and denies force pushes and pushes to `main` and `ops`.
+  - Claude Code with DeepSeek env vars is no longer used.

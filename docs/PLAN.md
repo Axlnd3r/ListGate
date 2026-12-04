@@ -649,7 +649,7 @@ Every number in the texts comes from a real run, with its date, or it is left ou
 | Step | When | What |
 |---|---|---|
 | U-1 | now | GitHub rulesets (`main`: PR required, block force push, no bypass; `ops`: block force push and deletion). Workers push with your own git credentials, so do this before the first card |
-| U-2 | now | In WSL: put the DeepSeek API key in `~/.config/tenmon/deepseek.env` (keep a small prepaid balance), and sign in once to `agy` (Google) and `codex` (ChatGPT). Fill the local `.env` with the CoinGecko, Helius and OrbitFlare keys when the live tests need them |
+| U-2 | now | In WSL: sign in once to OpenCode (`opencode auth login`, the user's OpenCode account, for DeepSeek), `agy` (Google) and `codex` (ChatGPT). Fill the local `.env` with the CoinGecko, Helius and OrbitFlare keys when the live tests need them |
 | U-3 | by 6 Dec | Devnet publisher keypair at `keys/devnet-publisher.json` (git-ignored); devnet SOL from the faucet. A `data` branch worktree: `git worktree add ../TenMon-data data`, with `TENMON_DATA_DIR` pointing to it |
 | U-4 | after T-12 APPROVE | Deploy the board program to devnet (explicit yes); put the program ID in `BOARD_PROGRAM_ID` and DECISIONS |
 | U-5 | 7 Dec | Run `create`, `sample` and `resolve` for 1–2 gated markets; commit and push the `data` branch |

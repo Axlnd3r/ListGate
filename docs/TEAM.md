@@ -10,7 +10,7 @@ Status: revised 2026-12-04, third version, on the user's choice. OpenBot is not 
 |---|---|---|---|---|
 | **Decision maker** | The user | — | Decisions, accounts, keys, budget; starts each card; merges PRs to `main`; deploys, posts and submits | — |
 | **Brain and manager** | Claude | Claude Code (Windows), the main repo folder | `docs/BLUEPRINT.md`, `docs/PLAN.md`, `docs/DECISIONS.md`, `AGENTS.md`, this file, `docs/workers/`, `docs/STATUS.md`, `docs/tasks/` (fix lists); hand vectors; choosing each worker's next card; the **final review** | Product code, unless the user asks |
-| **Worker** | DeepSeek V4.1 Flash | Claude Code pointed at DeepSeek's API, in WSL, clone `~/tenmon/deepseek` | CORE math (`packages/core`); the board program and its SDK | Reading `tools/reference/` |
+| **Worker** | DeepSeek V4.1 Flash | OpenCode CLI (signed in with the user's OpenCode account), in WSL, clone `~/tenmon/deepseek` | CORE math (`packages/core`); the board program and its SDK | Reading `tools/reference/` |
 | **Worker** | Gemini 4 Hydrogen | Antigravity CLI (`agy`), in WSL, clone `~/tenmon/hydrogen` | Scaffold and tooling; RPC readers; the pm-AMM resolver; web logic and pages; the independent math reference (`tools/reference/`) | Reading `packages/core` while it writes the reference |
 | **Worker** | GPT-6 Luna | Codex CLI, in WSL, clone `~/tenmon/luna` | Narrow, doc-driven tasks: the CoinGecko client, verify notes, web copy, the board page, the badge, README and submission texts | Precision math, on-chain code, anything security-critical |
 
@@ -88,7 +88,7 @@ Rules:
   - Python 3 and Rust from the system;
   - Solana CLI and Anchor, installed during V-04.
 - **Models:**
-  - **DeepSeek:** Claude Code with the environment variables from DeepSeek's guide (`ANTHROPIC_BASE_URL=https://api.deepseek.com/anthropic`, model `deepseek-flash[1m]`, Haiku and subagents `deepseek-flash`). The launcher sets them for that process only, so the user's normal Claude Code is unaffected. The key lives in `~/.config/tenmon/deepseek.env` (mode 600). It never goes in the repo or in chat. Source: api-docs.deepseek.com/quick_start/agent_integrations/claude_code.
+  - **DeepSeek:** OpenCode CLI v2 (`opencode --prompt "<instruction>"`), signed in with the user's OpenCode account through `opencode auth login`. No DeepSeek API key is needed. The model and the permission rules live in `~/tenmon/deepseek/opencode.json`, which is excluded from git. OpenCode's default policy allows everything, so this file makes shell commands ask, allows read-only git, and denies force pushes and pushes to `main` or `ops`. The launcher sets `OPENCODE_DISABLE_CLAUDE_CODE_PROMPT=1` so the user's personal Claude instructions are not loaded. Sources: opencode.ai/docs/config, opencode.ai/docs/permissions, opencode.ai/docs/models.
   - **Hydrogen:** `agy --model gemini-4-hydrogen-high -i "<instruction>"`, signed in with the user's Google account. Antigravity CLI replaced Gemini CLI for personal accounts on 18 Jun 2026. Sources: antigravity.google/download, antigravity.google/docs/cli/headless.
   - **Luna:** `codex -m gpt-6-luna "<instruction>"`, signed in with ChatGPT. Source: learn.chatgpt.com/codex/models.
 - **Approvals:** keep each CLI's default mode, which asks before risky commands. Never use the skip-permissions flags.
@@ -101,7 +101,7 @@ Each worker's full instructions are in `docs/workers/deepseek.md`, `docs/workers
 ## 7. Known risks
 
 - **Vendor claims are not proof.** The re-check after two cards per worker is how we find out.
-- **DeepSeek runs through an Anthropic-compatible API.** Some request features are unsupported or ignored (DeepSeek's `anthropic_api` guide). If Claude Code misbehaves on it, tell Claude.
+- **DeepSeek runs through OpenCode's model service** (the user's OpenCode account; Go subscription or pay-per-token). Its usage counts against that account's limits.
 - **Knowledge cutoffs differ** (Hydrogen: March 2026). Every worker reads the docs and never codes an API from memory (AGENTS.md rule 1).
 - **The user starts every card.** That costs one line per card, but it keeps a human in the loop.
 - **Costs:** DeepSeek is a prepaid balance (top up a small amount); Google and ChatGPT use plan quotas.

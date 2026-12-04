@@ -48,7 +48,7 @@ Contoh nyatanya kasus **Solend USDH (2022)**. Harga USDH hanya dibaca dari satu 
 |---|---|---|---|
 | **Pemilik** | Anda | Pemilik rumah | Memutuskan; memegang akun, kunci, dan anggaran; **menjalankan tiap tugas dengan satu perintah**; klik merge; satu-satunya yang boleh deploy, posting, dan submit |
 | **Otak + manajer** | Claude (di laptop Anda) | Arsitek kepala sekaligus mandor | Rancangan, rumus, rencana; memilih tugas berikutnya untuk tiap pekerja; **memeriksa semua hasil**; mengisi papan status |
-| **Pekerja** | DeepSeek V4.1 Flash (lewat Claude Code, di WSL) | Tukang hitung | Rumus inti dan program on-chain |
+| **Pekerja** | DeepSeek V4.1 Flash (lewat OpenCode, di WSL) | Tukang hitung | Rumus inti dan program on-chain |
 | **Pekerja** | Gemini 4 Hydrogen (lewat Antigravity CLI `agy`, di WSL) | Tukang serba bisa | Kerangka repo, pembaca data blockchain, resolver pm-AMM, web, dan **hitungan pembanding** untuk mengecek DeepSeek |
 | **Pekerja** | GPT-6 Luna (lewat Codex CLI, di WSL) | Tukang rapi | Tugas sempit yang jelas: klien CoinGecko dari dokumentasi, catatan verifikasi, teks tampilan, papan putusan, README |
 
@@ -73,10 +73,11 @@ Pekerja memakai akun GitHub Anda untuk push, jadi pagar ini yang mencegah salah 
    - centang **Restrict deletions** dan **Block force pushes**. Simpan.
 4. Bilang ke Claude: **"ruleset sudah"**. Claude akan mengeceknya dari luar.
 
-**Langkah 2: kunci DeepSeek**
-1. Buat API key di platform.deepseek.com dan isi saldo kecil secukupnya. Saldo prabayar ini sekaligus menjadi batas biaya.
-2. Buka terminal **Ubuntu (WSL)** dan ketik `nano ~/.config/tenmon/deepseek.env`.
-3. Tempel kuncinya setelah `DEEPSEEK_API_KEY=`, lalu simpan (Ctrl+O, Enter, Ctrl+X). **Jangan pernah** menempel kunci di chat.
+**Langkah 2: login OpenCode (untuk DeepSeek)**
+DeepSeek dijalankan lewat OpenCode dengan akun OpenCode Anda, jadi tidak perlu API key DeepSeek.
+1. Buka terminal **Ubuntu (WSL)** dan ketik `opencode auth login`.
+2. Pilih **OpenCode**, lalu login dengan akun OpenCode Anda (biasanya lewat browser).
+3. Bilang ke Claude: **"opencode sudah login"**. Claude akan mencari nama model DeepSeek V4.1 Flash di akun Anda dan memasangnya.
 
 **Langkah 3: masuk ke Antigravity dan Codex (di terminal WSL)**
 1. Ketik `agy`, pilih **Google OAuth**, dan login dengan akun Google Anda. Setelah selesai, keluar dengan `/exit` atau Ctrl+C.
@@ -129,7 +130,7 @@ Aturannya:
 - [ ] **Kunci Analyst CoinGecko**: isi form akses dari halaman track CoinGecko **sebelum 12 Des 23:59 UTC (13 Des 06:59 WIB)**.
 - [ ] **Daftar di hackathon Solana**: hackathons.solana.com, halaman *Perps and Prediction Markets*.
 - [ ] **Ruleset GitHub** untuk `main` dan `ops` (bagian 4, langkah 1).
-- [ ] **Kunci DeepSeek** di `~/.config/tenmon/deepseek.env` (bagian 4, langkah 2).
+- [ ] **Login OpenCode** di WSL (bagian 4, langkah 2).
 - [ ] **Login `agy`** (bagian 4, langkah 3).
 - [ ] Salin `.env.example` menjadi `.env` saat Claude memintanya, lalu isi kuncinya. **Jangan pernah** mengirim isi `.env` ke chat mana pun.
 
