@@ -35,7 +35,7 @@ No product code.
 ## Rules for your lane
 
 - Copy every endpoint, parameter, limit and number from the official docs, and cite the URL in a code comment or the note. Never invent one.
-- Show "Data: CoinGecko" with a link wherever CoinGecko data appears.
+- Show "Data provided by CoinGecko" linked to https://www.coingecko.com/en/api wherever CoinGecko data appears.
 - No precision math, no on-chain code, nothing security-critical. If a card asks for that, stop and say so in the report.
 - No endorsement wording ("endorsed", "partner", "official") about any sponsor.
 

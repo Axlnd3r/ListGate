@@ -253,7 +253,7 @@ Flow:
 | Live deviation alerts | WebSocket | M4 |
 | Money at stake elsewhere (perps OI on other venues) | derivatives tickers | M4 |
 
-- Attribution "Data: CoinGecko" with a link wherever CoinGecko data is shown. Cache responses. Analyst tier: 500 RPM, 500k calls/month.
+- Attribution "Data provided by CoinGecko" linked to https://www.coingecko.com/en/api wherever CoinGecko data is shown. Cache responses. Analyst tier: 500 RPM, 500k calls/month.
 - **Helius** (free Developer plan for 1 month): mainnet read RPC (`getMultipleAccounts` for pools and vaults); transaction history with pre/post token balances to rebuild past reserves (Solend backtest).
 - **OrbitFlare** (free Developer plan for one week from the hackathon start): low-latency RPC and WebSocket for slot-level pool sampling (resolver, arbitrage cross-check).
 - **Solana:** board program, pm-AMM devnet markets, wallet (burner) trades, mainnet pool reads.

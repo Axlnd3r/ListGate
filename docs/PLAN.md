@@ -14,7 +14,7 @@
 
 - `decimal.js` with precision 50 for all money, reserve and price math; never JS `number` for those. `packages/core` does no I/O. (AGENTS.md rule 7)
 - Every displayed number carries source (`coingecko` | `rpc` | `computed` | `assumed` | `manual`), time or slot, and exactness (`exact` | `approx` | `assumed` | `unverified`). (rule 2)
-- "Data: CoinGecko" with a link wherever CoinGecko data is shown. (rule 8)
+- "Data provided by CoinGecko" linked to https://www.coingecko.com/en/api wherever CoinGecko data is shown. (rule 8)
 - Mainnet is read-only. Every write goes to devnet. pm-AMM: devnet RPC and devnet mUSDC mint `3WQ8hCqTNwjrh8WzE2XyoZoUrd1miPcwWfMkmFPUMEWZ`. (rule 4)
 - Safety factor `S` = 3 by default, shown on every verdict. (D3)
 - Disclaimer on every page: "Research tool, not financial advice. Estimates with stated assumptions. Devnet only." (BLUEPRINT §15)
@@ -233,7 +233,7 @@ export interface CoinGeckoClient {
 }
 export function createCoinGeckoClient(opts: { apiKey: string; baseUrl: string; fetch?: typeof fetch; now?: () => Date; ttlMs?: number }): CoinGeckoClient;
 export class CoinGeckoError extends Error { status: number; endpoint: string }
-export const COINGECKO_ATTRIBUTION: { text: "Data: CoinGecko"; url: string };   // url from V-02
+export const COINGECKO_ATTRIBUTION: { text: "Data provided by CoinGecko"; url: "https://www.coingecko.com/en/api" };   // V-02 + DECISIONS 2026-12-04
 ```
 Paths, headers and the PumpSwap `dexId` come from the V-02 note; cite its URL in a comment. Cache in memory with `ttlMs` (default 60000). `at` is the response time from `now()`. `dex` is `"pumpswap"` for the PumpSwap id and `null` for unmapped ids.
 

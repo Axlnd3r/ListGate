@@ -7,9 +7,11 @@ Lifecycle: TODO → IN_PROGRESS → CLAUDE_REVIEW → (CHANGES → IN_PROGRESS) 
 | V-00 | Smoke test | deepseek | `w/deepseek/V-00` | MERGED to `ops` (`a8fc393`) | 2026-12-04 |
 | V-00 | Smoke test | hydrogen | `w/hydrogen/V-00` | MERGED to `ops` (`a8fc393`) | 2026-12-04 |
 | V-00 | Smoke test | luna | `w/luna/V-00` | MERGED to `ops` (`a8fc393`), after one fix round | 2026-12-04 |
-| V-01 | PumpSwap facts | deepseek | `w/deepseek/V-01` | TODO (next) | 2026-12-04 |
-| T-01 | Workspace scaffold | hydrogen | `w/hydrogen/T-01` | TODO (next) | 2026-12-04 |
-| V-02 | CoinGecko facts | luna | `w/luna/V-02` | TODO (next) | 2026-12-04 |
+| V-01 | PumpSwap facts | deepseek | `w/deepseek/V-01` | IN_PROGRESS (branch exists; not reported yet) | 2026-12-04 |
+| T-01 | Workspace scaffold | hydrogen | `w/hydrogen/T-01` | APPROVED, waiting for the user's PR merge to `main` | 2026-12-04 |
+| V-03 | pm-AMM facts | hydrogen | `w/hydrogen/V-03` | TODO (next) | 2026-12-04 |
+| V-02 | CoinGecko facts | luna | `w/luna/V-02` | MERGED to `ops` (attribution text corrected by Claude, see DECISIONS) | 2026-12-04 |
+| V-05 | percolator keeper facts | luna | `w/luna/V-05` | TODO (next) | 2026-12-04 |
 
 V-00 review (Claude, 2026-12-04). All three: Node v24.23.0 from nvm, pnpm 12.26.0, Python 3.12.3, git 2.43.0, `git show origin/ops:AGENTS.md` OK, push of their own branch OK, one file each, no secrets. Models seen: DeepSeek `opencode/deepseek-v4.1-flash-free`, Hydrogen "Gemini 4 Hydrogen (High)" (agy 1.5.24), Luna GPT-6 Luna (Codex 0.174.0). Process notes for the lane re-check:
 - Luna's report commit had no body, and it ran commands through `rtk`, so its quoted output was condensed. Cause: Codex loads the user's personal `~/.codex/AGENTS.md`. AGENTS.md now requires plain commands and the report body.
@@ -44,4 +46,11 @@ Fixes:
 - Claude: the launcher now passes the Codex sandbox flags and refuses to start without bubblewrap or with the snap agy.
 - User: install bubblewrap; replace the snap with the official agy script and sign in again; `opencode auth login`; then rerun V-00 with `tenmon` only.
 
-Sponsors: OrbitFlare access granted (user, 2026-12-04; end date of the free week still to note). Helius Developer plan requested, pending; the free key works meanwhile. CoinGecko Analyst key: form closes 12 Dec 23:59 UTC.
+Sponsors: OrbitFlare access granted; free week ends about 11 Dec 2026 (user, 2026-12-04). Plans: ChatGPT free (Luna), OpenCode free (DeepSeek). Helius Developer plan requested, pending; the free key works meanwhile. CoinGecko Analyst key: form closes 12 Dec 23:59 UTC.
+
+T-01 review (Claude, 2026-12-04). Rerun in a fresh WSL clone: `pnpm install --frozen-lockfile` passed ("Lockfile passes supply-chain policies"), `pnpm typecheck` exit 0, `pnpm test` 2 files / 2 tests passed. Versions: pnpm 12.26.0, TypeScript 5.9.3, vitest 5.1.2, `@solana/web3.js` 1.99.0. Accepted deviations: TypeScript 5.9 instead of 7 (web3.js peer range), `@types/node` in `@tenmon/data`, and `allowBuilds` false for the optional native `bufferutil`/`utf-8-validate` (no install scripts run). `pnpm audit`: 4 moderate, 0 high.
+
+V-02 review (Claude, 2026-12-04):
+- Spot-checked against the docs and confirmed: roots and headers, routes, 20 pools per page with pages beyond 10 on Analyst, 100 addresses on Analyst, Demo 100/min, Analyst 500/min with 500k credits. The DEX id `pumpswap` was confirmed live in the public GeckoTerminal Solana DEX list.
+- Missed by the note: Demo's 10k credits per month, and the license's "Data provided by Coingecko" wording (fixed in DECISIONS).
+- Luna still used `rtk` in its report excerpts, because Codex loads the user's personal `~/.codex/AGENTS.md`. Known issue, low impact for doc cards.

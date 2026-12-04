@@ -105,6 +105,6 @@ Each worker's full instructions are in `docs/workers/deepseek.md`, `docs/workers
 - **DeepSeek runs on OpenCode's free model** (`opencode/deepseek-v4.1-flash-free`). It is free "for a limited time" with an unpublished daily request cap, so it can stop mid-card or vanish before 8 Dec. Privacy per OpenCode's model page: "Its provider follows a zero-retention policy and does not use your data for model training." If DeepSeek stalls, Claude reports it at once and the user picks: OpenCode Go ($10/month) or moving the CORE lane. Sources: opencode.ai/docs/zen, opencode.ai/go (read 2026-12-04).
 - **Knowledge cutoffs differ** (Hydrogen: March 2026). Every worker reads the docs and never codes an API from memory (AGENTS.md rule 1).
 - **The user starts every card.** That costs one line per card, but it keeps a human in the loop.
-- **Costs:** DeepSeek is free (OpenCode free model); Google and ChatGPT use plan quotas. No pay-per-token top-up.
+- **Costs:** DeepSeek is free (OpenCode free model); Luna runs on the ChatGPT **free** plan, so its Codex quota is the tightest; Google uses plan quotas. No pay-per-token top-up.
 - **Sponsor RPCs:** code reads the generic `MAINNET_RPC_URL`, so the OrbitFlare free week can end without breaking anything; Helius or another RPC then takes its place.
 - **Deadline 8 Dec:** keep M0–M3 narrow.
