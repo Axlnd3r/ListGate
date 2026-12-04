@@ -1,0 +1,90 @@
+# Decision log
+
+Newest last. Each entry: what was decided, why, and what it replaced. Claude keeps this file current.
+
+## 2026-12-02 (in the Skern folder)
+
+- **Starting point.** The user asked for a critical review of Skern (a Base Sepolia prediction game). Verdict: technically strong, but no 10-second pitch, no clear user problem, no proven live round, and scope creep into UI. The user wants a useful project they understand and can demo, judged with Peter Thiel's *Zero to One*.
+- **Targets.** A new project for the Solana Perps & Prediction Markets hackathon and the CoinGecko Long Tail hackathon. Skern stays a separate Base entry (deadline 12 Dec), paused until after 8 Dec.
+- **Rejected idea: Blink long-tail markets.** Mimetic: 16 Solana prediction-market protocols already exist.
+- **Rejected idea: weekend-gap insurance for tokenized stocks.** Prior art exists: Weekend Markets (Stocklana, Sep 2026).
+- **Parked: "Celah 2", a pre-launch resolution checker.** Weak fit for CoinGecko data.
+- **Chosen: "Celah 1", a manipulation-cost meter.** Deep research (5 parts, `docs/research/`) reshaped it:
+  - Pitch it as a **listing gate**, not "one manipulation-cost number".
+  - Show a **range over 3 scenarios** (A atomic bundle, B leader window, C open arbitrage). The headline is the cheapest scenario, over both directions.
+  - Show **capital** and **net cost** separately. Solend's attacker reportedly lost about 600 USDC net.
+  - **Credit the EVM prior art** (Euler, Chaos Labs, Uniswap Labs). All of it is offline now.
+- **Claims dropped (no source found):** "$25M drained from perp vaults"; "PerpCore"; "Perks requires ≥ $5k liquidity"; "Percolator reads one pinned Raydium pool". Toly's code does not do that. The dcccrypto fork uses a keeper, see 2026-12-03.
+- **Corrections:**
+  - Drift (1 Apr 2026, $285M) was mainly an admin-key takeover. It is used only as a sanity check.
+  - Saber is a StableSwap AMM, so the Solend backtest needs StableSwap math.
+- **Roles.** Claude is the brain and advisor. Another AI is the worker and is responsible for the code. The user: "Tidak usah diberi batasan pasti bisa, I want it I got it."
+
+## 2026-12-03
+
+- **Celah 1 locked** by the user ("gas celah 1").
+- **Check 1, percolator.trade** (code read from `dcccrypto/percolator-launch` and `dcccrypto/percolator-oracle-keeper`):
+  - Markets are on devnet. Mainnet trading is gated on an audit.
+  - The price comes from an off-chain keeper. It reads mainnet PumpSwap, Meteora DLMM and Raydium CLMM spot every ~7 s, takes a 90 s median, applies a circuit breaker, and pushes with `PushAuthMark`. The keeper is the oracle authority.
+  - The only gate is `MIN_POOL_LIQUIDITY_USD` = $1,000 of quote depth, and only on PumpSwap. DLMM is not floored. The app once offered a BOME pool with $1.64 of depth.
+  - Their own code comment admits that sustained holds bypass the per-step bound.
+  - Effect on our design: a new `KEEPER_MEDIAN` profile. The floor is our integration point.
+- **Check 2, live long-tail markets with real money:**
+  - Perk is inactive (last mainnet tx 25 Apr 2026).
+  - No live real-money long-tail perps were found.
+  - Kamino has real-money memecoin collateral: the Altcoins Market holds BONK, PENGU, POPCAT and WIF, with about $143k USDC borrowable. There are also isolated Fartcoin, Bonk and PUMP markets and many curated markets.
+  - Demo plan: real mainnet pools behind percolator's devnet markets, Kamino as the real-money example, and our own pm-AMM devnet markets.
+- **Check 3, one project in both hackathons:** neither live page forbids it. Solana allows one submission per team. CoinGecko allows one project per track, built from 1 Dec.
+- **Distribution and durability plan** (the two weak rows of the Zero to One scorecard):
+  - Distribution:
+    - a drop-in replacement for percolator's floor;
+    - an open verdict schema, SDK, API and embeddable badge;
+    - Kamino curators as the second segment;
+    - build in public;
+    - CoinGecko as a natural partner.
+  - Durability:
+    - a time-stamped on-chain verdict track record;
+    - measured arbitrage close time per pool (no public Solana measurement exists);
+    - a cross-venue oracle-profile registry;
+    - the open standard with us as its main publisher.
+- **Sponsor map** (live pages read 2026-12-03):
+  - Solana main track ($50k). It names risk dashboards, price feeds, risk engines, and resolution and oracles.
+  - pm-AMM bounty ($1k investment).
+  - Helius and OrbitFlare free RPC.
+  - CoinGecko **Trading & Financial Markets** track. It names risk dashboards; its lens: "are the numbers right, and is the risk handled?".
+  - Fix: CoinGecko must be **core**. Pool discovery alone is too thin, so OHLCV, trades, holders, megafilter, WebSocket and derivatives are added (BLUEPRINT §10).
+- **pm-AMM: join**, as the prediction-market module:
+  - It is live on devnet, has an SDK, and runs a market cycle in about 5 minutes.
+  - Its resolution is manual, and it explicitly asks for oracle adapters.
+  - Risk: bounty judging weights traction.
+- **Worker:** Gemini 4 Neon (Google), used in Google Antigravity. Instructions live in `AGENTS.md` (`GEMINI.md` imports it).
+- **Project moved** out of the Skern repo into its own folder: `C:\Users\User\Documents\ListGate` (working name).
+- **Team structure** (user, later the same day). This supersedes "Worker: Gemini 4 Neon in Antigravity".
+  - Claude = brain and orchestrator, and the final review gate.
+  - **Gemini 4 Neon** = manager and right hand: brainstorms with Claude, writes the task cards, dispatches them, does the first-pass check, owns the CHAIN lane.
+  - Workers: **Gemini 4 Hydrogen** (code lanes) and **GPT-6 Luna** (narrow tasks).
+  - Harness: OpenBot (assumed CopilotKit OpenBot; not yet confirmed).
+  - The bus is a GitHub repo with a protected `main`; bots push only `w/<owner>/T-xx` branches; the user relays short messages between Claude and Neon.
+  - Full detail: `docs/TEAM.md`. Lane split chosen from each vendor's positioning: Neon for complex engineering, Hydrogen for fast everyday coding, Luna for narrow high-volume work.
+- **Open:** Neon's critique (`docs/discussions/01`), approval of BLUEPRINT §0 (D1–D7), then the implementation plan (`docs/PLAN.md` plus task cards).
+
+## 2026-12-04
+
+- **Name: TenMon** (user). D1 is decided. "ListGate" was the working name; the local folder and the history keep it.
+- **Team change** (user): Gemini 4 Neon is not available. The manager is now the **OpenBot orchestrator**. The workers are **DeepSeek V4.1 Flash**, **Gemini Hydrogen** and **GPT-6 Luna**. This supersedes the 2026-12-03 team structure. Claude stays the brain and the final review gate.
+- **Lanes** (Claude, from vendor claims; detail in `docs/TEAM.md` §2):
+  - DeepSeek V4.1 Flash: CORE math and the board program. DeepSeek reports strong coding and reasoning results for it (self-reported, not independently verified).
+  - Hydrogen: scaffold, RPC readers, the pm-AMM resolver, web logic, and the independent reference.
+  - Luna: CoinGecko client from the docs, fixtures, verify notes, copy, badge, README and submission text.
+  - The orchestrator writes no product code, so its manager check stays independent.
+  - After each worker's first two tasks, the orchestrator reports how the cards went and lanes move if the evidence says so.
+- **Independent math reference** (`tools/reference/`, Hydrogen, Python stdlib `decimal` allowed). It is written from BLUEPRINT §5 only, without reading `packages/core`, and a parity test compares it with `packages/core` and Claude's hand vectors. Why: without Neon there is no strong engineer between the workers and Claude, and two vendors rarely make the same math mistake.
+- **Branch flow** (Claude; the 2026-12-03 design left out where cards and STATUS live while `main` is protected):
+  - `ops` holds every doc; everyone reads and writes docs there.
+  - `w/<worker>/T-xx` holds one task's code, branched from `main`.
+  - The orchestrator opens a PR to `main` after a manager-check PASS; the user merges after Claude's APPROVE.
+  - Claude pushes its docs to `ops` only with the user's standing yes.
+- **Verify cards before approval** (Claude): V-01 PumpSwap fee rule and layout, V-02 CoinGecko endpoints and tiers, V-03 pm-AMM devnet SDK, V-04 Anchor toolchain in OpenBot. They are fact-finding notes in `docs/research/verify/`, not product code, so they may run while the BLUEPRINT is a draft. Why: we are about a day behind M0, and these are the facts most likely to be wrong.
+- **Discussion 01** is re-addressed to the orchestrator, with two new questions (repo flow; board program fallback if Anchor cannot run in OpenBot).
+- **Repo: `github.com/Axlnd3r/TenMon`** (user). It is public, so D5 ("public from day 1") is in effect. Before the first commit, Claude moved the protocol-specific part of the third-party oracle hypothesis out of the research notes, the BLUEPRINT, AGENTS.md and PANDUAN into `private/` (git-ignored). The generic scenario A (an atomic bundle defeats spot-at-read oracles) stays public: it is part of the product's model. Why: publishing a named, untested attack path against a live protocol before a private report would break our own disclosure rule.
+- **Line endings:** `.gitattributes` forces LF, because the user works on Windows and the bots on Linux.

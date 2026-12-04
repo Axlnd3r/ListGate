@@ -1,0 +1,27 @@
+# secrets
+.env
+.env.*
+!.env.example
+keys/
+*-keypair.json
+id.json
+
+# node / build
+node_modules/
+.next/
+dist/
+coverage/
+.vercel/
+*.tsbuildinfo
+
+# anchor / rust
+target/
+.anchor/
+test-ledger/
+
+# os / editors
+.DS_Store
+Thumbs.db
+
+# private notes (never commit; see AGENTS.md rule 5)
+private/
