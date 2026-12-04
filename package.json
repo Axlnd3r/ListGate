@@ -1,0 +1,9 @@
+{
+  "name": "tenmon",
+  "private": true,
+  "packageManager": "pnpm@12.26.0",
+  "scripts": {
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test"
+  }
+}
