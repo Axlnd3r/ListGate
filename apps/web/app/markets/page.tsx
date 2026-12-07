@@ -1,3 +1,4 @@
+import { kickKeeper } from "@/lib/keeper";
 import { marketViews, registry, type MarketView } from "@/lib/markets";
 
 export const dynamic = "force-dynamic";
@@ -16,6 +17,7 @@ function status(m: MarketView): { label: string; cls: string } {
 }
 
 export default async function Markets() {
+  kickKeeper(); // resolve ended markets and keep a few open (after the response); T-18 replaces this page
   let views: MarketView[] = [];
   let err: string | null = null;
   try {

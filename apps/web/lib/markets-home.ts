@@ -7,6 +7,14 @@ import { getUniverse } from "./board";
 import { marketViews, registry, type MarketView, type RefusalRecord } from "./markets";
 import { marketStats, totalsOf, type Fill, type MarketStats } from "./markets-stats";
 import { kickKeeper } from "./keeper";
+import fixtureDetail from "./fixtures/market-detail.json";
+import fixtureHome from "./fixtures/markets-home.json";
+
+/**
+ * MARKETS_FIXTURE=1 (local development only, never on Vercel): return data recorded from the live API on
+ * 7 Dec 2026 instead of reading the chain, so the UI can be built without keys. Responses say `fixture: true`.
+ */
+const FIXTURE = process.env.MARKETS_FIXTURE === "1" && !process.env.VERCEL;
 
 export interface LiveCoin {
   pool: string;
@@ -34,11 +42,13 @@ export interface MarketCard extends MarketView {
 }
 
 export interface MarketDetail extends MarketCard {
+  fixture?: true;
   fills: Fill[]; // every trade on this market, oldest first (team trades flagged)
   coin: LiveCoin | null; // present while the coin is on the live board
 }
 
 export interface MarketsHome {
+  fixture?: true; // recorded data (MARKETS_FIXTURE=1), not a live read
   at: string; // ISO time of this read
   boardAt: string | null; // when the coin board was read (mainnet)
   boardSlot: number | null;
@@ -108,6 +118,7 @@ async function cards(views: MarketView[], board: Board | null): Promise<{ cards:
 }
 
 export async function marketsHome(): Promise<MarketsHome> {
+  if (FIXTURE) return { ...(fixtureHome as unknown as MarketsHome), fixture: true };
   kickKeeper(); // resolve ended markets and keep a few open on the newest coins (after the response)
   const [reg, board] = await Promise.all([registry(), getUniverse().catch(() => null)]);
   const views = await marketViews(reg.markets.slice(0, 40), reg.resolutions);
@@ -140,6 +151,7 @@ export async function marketsHome(): Promise<MarketsHome> {
 }
 
 export async function marketDetail(pda: string): Promise<MarketDetail | null> {
+  if (FIXTURE) return { ...(fixtureDetail as unknown as MarketDetail), pda, fixture: true };
   kickKeeper();
   const reg = await registry();
   const rec = reg.markets.find((m) => m.pda === pda);
