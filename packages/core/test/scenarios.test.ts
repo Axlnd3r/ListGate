@@ -8,8 +8,8 @@ import {
   medianProfile,
   resolverMedian,
   spotAtRead,
-} from "../src/index.js";
-import { close, pool } from "./helpers.js";
+} from "../src/index";
+import { close, pool } from "./helpers";
 
 const G = () => pool(1e6, 1000, 1, "quote", 20, 5);
 const atomic = (v: boolean) => ({ value: v, source: "assumed" as const, at: "t", exactness: "assumed" as const });

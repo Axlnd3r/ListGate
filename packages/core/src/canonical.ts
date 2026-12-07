@@ -2,7 +2,7 @@
 // The hash lets anyone re-run the same inputs and check they get the same verdict.
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js";
-import { D } from "./decimal.js";
+import { D } from "./decimal";
 
 function encode(x: unknown): string | undefined {
   if (x === undefined) return undefined;

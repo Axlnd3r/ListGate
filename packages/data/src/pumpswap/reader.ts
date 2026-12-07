@@ -3,7 +3,7 @@
 import { PublicKey, type Connection } from "@solana/web3.js";
 import { D, type FeeModel, type PoolState, type Sourced } from "@tenmon/core";
 import type { Decimal } from "@tenmon/core";
-import { selectFees, type FeeSelection } from "./fees.js";
+import { selectFees, type FeeSelection } from "./fees";
 import {
   decodeFeeConfig,
   decodeGlobalConfig,
@@ -11,7 +11,7 @@ import {
   decodePool,
   decodeTokenAmount,
   POOL_DISCRIMINATOR,
-} from "./layout.js";
+} from "./layout";
 
 export const PUMPSWAP_PROGRAM_ID = "pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA"; // V-01 §1
 export const PUMPSWAP_GLOBAL_CONFIG = "ADyA8hdefvWN2dbGGWFotbzWxrAvLW83WG6QCVXvJKqw"; // V-01 §1

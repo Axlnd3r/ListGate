@@ -5,8 +5,8 @@ import {
   DEFAULT_ARB_CLOSE_SEC, DEFAULT_BUNDLE_TIP_USD, DEFAULT_SAFETY_FACTOR, DEFAULT_TARGETS_BPS, D, keeperMedian, runGate,
 } from "@tenmon/core";
 import { describe, expect, it } from "vitest";
-import { createCoinGeckoClient } from "../src/coingecko/index.js";
-import { readPumpSwapPool } from "../src/pumpswap/index.js";
+import { createCoinGeckoClient } from "../src/coingecko/index";
+import { readPumpSwapPool } from "../src/pumpswap/index";
 
 const live = process.env.TENMON_LIVE === "1";
 describe.skipIf(!live)("live: PumpSwap + CoinGecko + gate", () => {
@@ -22,7 +22,7 @@ describe.skipIf(!live)("live: PumpSwap + CoinGecko + gate", () => {
     });
     const cgPool = await cg.pool(address);
     const rpcPrice = pool.quoteReserve.value.div(pool.baseReserve.value).times(pool.quoteUsd.value);
-    console.log(JSON.stringify({
+    process.env.TENMON_LIVE_OUT && (await import("node:fs")).writeFileSync(process.env.TENMON_LIVE_OUT, JSON.stringify({
       slot: pool.slot, base: pool.baseReserve.value.toFixed(), quote: pool.quoteReserve.value.toFixed(), quoteUsd: pool.quoteUsd.value.toFixed(6),
       fee: pool.fee.value, rpcPriceUsd: rpcPrice.toSignificantDigits(8).toFixed(), cgPriceUsd: cgPool.priceUsd.value.toFixed(),
       perTarget: r.perTarget.map((p) => ({ bps: p.range.targetMoveBps, headline: p.range.headline.scenario, dir: p.range.headline.direction, costUsd: p.range.headline.costUsd!.toFixed(2), verdict: p.verdict.verdict, ratio: p.verdict.ratio?.toFixed(3) })),

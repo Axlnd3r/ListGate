@@ -9,7 +9,7 @@ import {
   parsePumpSwapPool,
   parsePumpSwapPoolDetailed,
   type PumpSwapAccounts,
-} from "../src/pumpswap/index.js";
+} from "../src/pumpswap/index";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const CANONICAL = "GseMAnNDvntR5uFePZ51yZBXzNSn7GdFPkfHwfr6d77J";

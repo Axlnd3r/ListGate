@@ -1,6 +1,6 @@
 // Constant-product math from PLAN "The math" and Task 2 (approved 2026-12-04).
 import type { Decimal } from "decimal.js";
-import { D } from "./decimal.js";
+import { D } from "./decimal";
 import {
   worstExactness,
   type Direction,
@@ -8,7 +8,7 @@ import {
   type FeeModel,
   type PoolState,
   type Sourced,
-} from "./types.js";
+} from "./types";
 
 export interface SwapResult {
   amountOut: Decimal;

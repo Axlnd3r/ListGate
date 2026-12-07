@@ -1,15 +1,15 @@
 // Attack scenarios and the cost range (PLAN Task 6, BLUEPRINT §5.4).
 import type { Decimal } from "decimal.js";
-import { arbLossUsd, pushCost, roundTripCostUsd } from "./cp.js";
-import { D } from "./decimal.js";
-import { spotMoveBps, type OracleProfile } from "./profiles.js";
+import { arbLossUsd, pushCost, roundTripCostUsd } from "./cp";
+import { D } from "./decimal";
+import { spotMoveBps, type OracleProfile } from "./profiles";
 import {
   worstExactness,
   type Direction,
   type Exactness,
   type PoolState,
   type Sourced,
-} from "./types.js";
+} from "./types";
 
 export type Scenario = "A_ATOMIC_BUNDLE" | "B_LEADER_WINDOW" | "C_TIMED" | "C_CONTINUOUS";
 

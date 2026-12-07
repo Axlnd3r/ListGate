@@ -11,8 +11,8 @@ import {
   runGate,
   type GateInput,
   type StakeModel,
-} from "../src/index.js";
-import { close, pool } from "./helpers.js";
+} from "../src/index";
+import { close, pool } from "./helpers";
 
 const planKeeper = () => medianProfile("KEEPER_MEDIAN", 12, new D(7), "manual", "unverified");
 const usd = (v: string | number) => ({ value: new D(String(v)), source: "manual" as const, at: "t", exactness: "exact" as const });

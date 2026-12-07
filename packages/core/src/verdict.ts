@@ -2,9 +2,9 @@
 // reward = what an attacker can win if the oracle moves by the target.
 // ratio  = cost to fake the price / reward. PASS if ratio ≥ S, WARN if 1 ≤ ratio < S, FAIL if < 1.
 import type { Decimal } from "decimal.js";
-import { D } from "./decimal.js";
-import type { CostRange } from "./scenarios.js";
-import type { Sourced } from "./types.js";
+import { D } from "./decimal";
+import type { CostRange } from "./scenarios";
+import type { Sourced } from "./types";
 
 export type StakeModel =
   | { kind: "perps"; positionLimitUsd: Sourced<Decimal>; vaultUsd?: Sourced<Decimal> }

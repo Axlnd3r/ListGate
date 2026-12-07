@@ -8,8 +8,8 @@ import {
   swapExactIn,
   type Direction,
   type FeeModel,
-} from "../src/index.js";
-import { pool } from "./helpers.js";
+} from "../src/index";
+import { pool } from "./helpers";
 
 const reserve = fc.integer({ min: 1_000, max: 1_000_000_000_000 });
 const quoteUsd = fc

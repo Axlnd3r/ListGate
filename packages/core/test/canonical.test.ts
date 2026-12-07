@@ -9,8 +9,8 @@ import {
   keeperMedian,
   sha256Hex,
   type GateInput,
-} from "../src/index.js";
-import { pool } from "./helpers.js";
+} from "../src/index";
+import { pool } from "./helpers";
 
 describe("canonicalJson (PLAN Task 7)", () => {
   it("sorts keys, renders Decimal as toFixed, no whitespace; known sha256", () => {

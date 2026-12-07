@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { CoinGeckoError, createCoinGeckoClient } from "../src/coingecko/index.js";
+import { CoinGeckoError, createCoinGeckoClient } from "../src/coingecko/index";
 
 // Shape taken from a live Analyst response on 2026-12-07 (values shortened).
 const POOLS = {

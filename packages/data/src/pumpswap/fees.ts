@@ -5,7 +5,7 @@
 // bps and does not model this; the difference is at most 1 raw unit per fee, far below the
 // precision of any verdict (DECISIONS 2026-12-04).
 import { PublicKey } from "@solana/web3.js";
-import type { FeeConfigAccount, FeeTier, Fees, GlobalConfigAccount, PoolAccount } from "./layout.js";
+import type { FeeConfigAccount, FeeTier, Fees, GlobalConfigAccount, PoolAccount } from "./layout";
 
 export const PUMP_PROGRAM_ID = "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P";
 export const DEFAULT_PUBKEY = "11111111111111111111111111111111";

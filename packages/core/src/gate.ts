@@ -1,13 +1,13 @@
 // The gate: one pool, one oracle profile, one stake → push table, scenarios per target, verdict.
 // PLAN Task 7.
 import type { Decimal } from "decimal.js";
-import { canonicalJson, sha256Hex } from "./canonical.js";
-import { pushCost, type PushCost } from "./cp.js";
-import { D } from "./decimal.js";
-import type { OracleProfile } from "./profiles.js";
-import { costRange, type CostRange } from "./scenarios.js";
-import { worstExactness, type Exactness, type PoolState, type Sourced } from "./types.js";
-import { verdict, type StakeModel, type Verdict } from "./verdict.js";
+import { canonicalJson, sha256Hex } from "./canonical";
+import { pushCost, type PushCost } from "./cp";
+import { D } from "./decimal";
+import type { OracleProfile } from "./profiles";
+import { costRange, type CostRange } from "./scenarios";
+import { worstExactness, type Exactness, type PoolState, type Sourced } from "./types";
+import { verdict, type StakeModel, type Verdict } from "./verdict";
 
 export interface GateInput {
   pool: PoolState;

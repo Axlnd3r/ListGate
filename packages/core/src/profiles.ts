@@ -2,8 +2,8 @@
 // An oracle profile says how many price samples an oracle takes, how far apart,
 // and how many of them an attacker must control to move the reported price.
 import type { Decimal } from "decimal.js";
-import { D } from "./decimal.js";
-import type { Sourced } from "./types.js";
+import { D } from "./decimal";
+import type { Sourced } from "./types";
 
 export type ProfileKind = "SPOT_AT_READ" | "KEEPER_MEDIAN" | "RESOLVER_MEDIAN";
 

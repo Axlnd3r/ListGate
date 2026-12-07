@@ -8,8 +8,8 @@ import {
   worstExactness,
   type Direction,
   type FeeModel,
-} from "../src/index.js";
-import { close, pool } from "./helpers.js";
+} from "../src/index";
+import { close, pool } from "./helpers";
 
 interface Vector {
   id: string;
