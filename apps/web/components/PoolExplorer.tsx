@@ -3,11 +3,15 @@ import { D, type ProfileKind, type Verdict } from "@tenmon/core";
 import { useMemo, useState } from "react";
 import { usd } from "@/lib/fmt";
 import { PROFILE_LONG, PROFILE_SHORT, SAFETY, evaluate, fromSnapshot, profileOf, type PoolSnapshot } from "@/lib/snapshot";
+import { LiveChart, type Band } from "./LiveChart";
 
 const TARGETS = [500, 1000, 2500];
 const CURVE = [50, 100, 200, 300, 500, 750, 1000, 1500, 2000, 2500, 3500, 5000];
 const PROFILES: ProfileKind[] = ["KEEPER_MEDIAN", "SPOT_AT_READ", "RESOLVER_MEDIAN"];
-const COLORS: Record<ProfileKind, string> = { KEEPER_MEDIAN: "#7c9cff", SPOT_AT_READ: "#ff5c6c", RESOLVER_MEDIAN: "#3ddc97" };
+// Single-accent chart: the active oracle is citrine, the others are grey; the prize line is white.
+const ACTIVE = "#e5ff5d";
+const IDLE = "#565656";
+const COLORS: Record<ProfileKind, string> = { KEEPER_MEDIAN: IDLE, SPOT_AT_READ: IDLE, RESOLVER_MEDIAN: IDLE };
 const PATH_LABEL: Record<string, string> = {
   A_ATOMIC_BUNDLE: "Atomic bundle",
   B_LEADER_WINDOW: "Leader window",
@@ -38,6 +42,8 @@ export function PoolExplorer({ snap, initialProfile, initialSize }: { snap: Pool
   const maxSafe = perTarget.reduce((m, p) => (p.v.maxSafeUsd.lt(m) ? p.v.maxSafeUsd : m), perTarget[0]!.v.maxSafeUsd);
   const sel = perTarget[TARGETS.indexOf(target)]!;
   const head = sel.range.headline;
+  // Low case: nobody trades against the push, so holding costs only the round trip (= one atomic bundle).
+  const low = evaluate(pool, "SPOT_AT_READ", target, sizeD).range.headline.costUsd!;
 
   const curves = useMemo(
     () =>
@@ -48,6 +54,20 @@ export function PoolExplorer({ snap, initialProfile, initialSize }: { snap: Pool
   );
 
   const quoteDepth = pool.quoteReserve.value.times(pool.quoteUsd.value);
+
+  // Bands on the live chart: the cheapest way to push the price up or down by each move, under this oracle.
+  const bands = useMemo<Band[]>(() => {
+    const out: Band[] = [];
+    for (const m of [500, 1000, 2500]) {
+      const r = evaluate(pool, profile, m, new D(1)).range;
+      for (const dir of ["up", "down"] as const) {
+        let best: import("@tenmon/core").Decimal | null = null;
+        for (const s of r.scenarios) if (s.direction === dir && s.applicable && s.costUsd && (!best || s.costUsd.lt(best))) best = s.costUsd;
+        if (best) out.push({ bps: dir === "up" ? m : -m, cost: usd(best) });
+      }
+    }
+    return out;
+  }, [pool, profile]);
 
   return (
     <>
@@ -84,6 +104,11 @@ export function PoolExplorer({ snap, initialProfile, initialSize }: { snap: Pool
             {head.pushes ? <> · {head.pushes} pushes</> : null}
             {profile !== "SPOT_AT_READ" ? <> · hold {profileOf(profile).holdSec.value.toFixed()} s</> : null}
           </div>
+          {profile !== "SPOT_AT_READ" ? (
+            <div className="small" style={{ marginTop: 10, color: "var(--fg2)" }}>
+              Low case, if nobody corrects the price: <b>{usd(low)}</b>. The true cost sits between the two.
+            </div>
+          ) : null}
           <div className="small muted" style={{ marginTop: 10 }}>
             Capital to move it (borrowed, mostly returned): {usd(sel.range.capitalUsd)} · quote depth {usd(quoteDepth)}
           </div>
@@ -138,13 +163,19 @@ export function PoolExplorer({ snap, initialProfile, initialSize }: { snap: Pool
         </div>
       </div>
 
-      <section style={{ paddingBottom: 0 }}>
+      <section style={{ paddingBottom: 0, paddingTop: 16 }}>
+        <div className="card">
+          <LiveChart pool={snap.address} bands={bands} />
+        </div>
+      </section>
+
+      <section style={{ paddingBottom: 0, paddingTop: 16 }}>
         <div className="card">
           <div className="sechead" style={{ marginBottom: 4 }}>
             <div>
               <h2 style={{ fontSize: 18 }}>Where it breaks</h2>
               <p className="small">
-                Attack cost per oracle vs. {SAFETY.toFixed()}× the prize of a {usd(sizeD)} market. Red = moves where faking the
+                Attack cost per oracle vs. {SAFETY.toFixed()}× the prize of a {usd(sizeD)} market. Citrine zone = moves where faking the
                 price pays.
               </p>
             </div>
@@ -183,33 +214,33 @@ function Chart({ curves, active, prizePerMove }: { curves: Record<ProfileKind, n
         </defs>
         {ticksY.map((v) => (
           <g key={v}>
-            <line x1={L} x2={W - R} y1={ly(v)} y2={ly(v)} stroke="#23262e" />
-            <text x={L - 8} y={ly(v) + 4} fill="#7d828f" fontSize="11" textAnchor="end" fontFamily="monospace">
+            <line x1={L} x2={W - R} y1={ly(v)} y2={ly(v)} stroke="#242424" />
+            <text x={L - 8} y={ly(v) + 4} fill="#6e6e6e" fontSize="11" textAnchor="end" fontFamily="Inter, sans-serif">
               {usd(new D(v))}
             </text>
           </g>
         ))}
         {ticksX.map((u) => (
-          <text key={u} x={lx(u)} y={H - 10} fill="#7d828f" fontSize="11" textAnchor="middle" fontFamily="monospace">
+          <text key={u} x={lx(u)} y={H - 10} fill="#6e6e6e" fontSize="11" textAnchor="middle" fontFamily="Inter, sans-serif">
             {u * 100}%
           </text>
         ))}
-        <path d={underPrize} fill="rgba(255,92,108,0.22)" clipPath="url(#above)" />
+        <path d={underPrize} fill="rgba(229,255,93,0.16)" clipPath="url(#above)" />
         {PROFILES.filter((k) => k !== active).map((k) => (
-          <path key={k} d={line(curves[k])} fill="none" stroke={COLORS[k]} strokeWidth="1.5" strokeOpacity="0.35" strokeDasharray="4 4" />
+          <path key={k} d={line(curves[k])} fill="none" stroke={IDLE} strokeWidth="1.5" strokeOpacity="0.9" strokeDasharray="4 4" />
         ))}
-        <path d={line(costA)} fill="none" stroke={COLORS[active]} strokeWidth="3" />
-        <path d={line(prize)} fill="none" stroke="#ffb547" strokeWidth="2" strokeDasharray="6 4" />
+        <path d={line(costA)} fill="none" stroke={ACTIVE} strokeWidth="2.5" />
+        <path d={line(prize)} fill="none" stroke="#f9f9f9" strokeWidth="1.5" strokeDasharray="6 4" />
       </svg>
       <div className="legend">
         {PROFILES.map((k) => (
           <span key={k} style={{ opacity: k === active ? 1 : 0.55 }}>
-            <i style={{ background: COLORS[k] }} />
+            <i style={{ background: k === active ? ACTIVE : IDLE }} />
             {PROFILE_SHORT[k]} cost
           </span>
         ))}
         <span>
-          <i style={{ background: "#ffb547" }} />
+          <i style={{ background: "#f9f9f9" }} />
           {SAFETY.toFixed()}× prize
         </span>
         <span className="muted">x: oracle move · y: USD (log)</span>

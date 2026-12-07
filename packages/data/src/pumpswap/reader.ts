@@ -190,6 +190,60 @@ export async function fetchPumpSwapAccounts(
   };
 }
 
+/**
+ * Batch version for boards: pools are read in chunks of 100, then each group of up to 19 pools
+ * gets ONE getMultipleAccounts (5 accounts per pool + the 2 shared configs ≤ 100 keys), so every
+ * pool's inputs still come from a single slot. Pools that are missing or not PumpSwap are skipped.
+ */
+export async function fetchManyPumpSwapAccounts(
+  conn: Connection,
+  addresses: string[],
+  now: () => Date = () => new Date(),
+): Promise<Map<string, PumpSwapAccounts>> {
+  const out = new Map<string, PumpSwapAccounts>();
+  const valid = addresses.filter((a) => {
+    try {
+      new PublicKey(a);
+      return true;
+    } catch {
+      return false;
+    }
+  });
+  const decoded: { address: string; p: ReturnType<typeof decodePool> }[] = [];
+  for (let i = 0; i < valid.length; i += 100) {
+    const chunk = valid.slice(i, i + 100);
+    const infos = await conn.getMultipleAccountsInfo(chunk.map((k) => new PublicKey(k)), "confirmed");
+    infos.forEach((info, j) => {
+      if (!info || info.owner.toBase58() !== PUMPSWAP_PROGRAM_ID) return;
+      try {
+        decoded.push({ address: chunk[j]!, p: decodePool(Buffer.from(info.data)) });
+      } catch {
+        /* not a Pool account */
+      }
+    });
+  }
+  const GROUP = 19;
+  for (let i = 0; i < decoded.length; i += GROUP) {
+    const group = decoded.slice(i, i + GROUP);
+    const keys = [PUMPSWAP_GLOBAL_CONFIG, PUMP_FEE_CONFIG];
+    for (const { address, p } of group) keys.push(address, p.baseVault, p.quoteVault, p.baseMint, p.quoteMint);
+    const res = await conn.getMultipleAccountsInfoAndContext(keys.map((k) => new PublicKey(k)), "confirmed");
+    const raw = res.value.map((a) => (a ? { owner: a.owner.toBase58(), data: Buffer.from(a.data) } : null));
+    const at = now().toISOString();
+    group.forEach(({ address }, g) => {
+      const b = 2 + g * 5;
+      const [pool, baseVault, quoteVault, baseMint, quoteMint] = [raw[b], raw[b + 1], raw[b + 2], raw[b + 3], raw[b + 4]];
+      if (!pool || !baseVault || !quoteVault || !baseMint || !quoteMint || !raw[0]) return;
+      out.set(address, {
+        pool, baseVault, quoteVault, baseMint, quoteMint,
+        globalConfig: raw[0], feeConfig: raw[1] ?? null,
+        slot: res.context.slot, at,
+      });
+    });
+  }
+  return out;
+}
+
 export async function readPumpSwapPool(
   conn: Connection,
   address: string,

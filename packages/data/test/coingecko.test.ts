@@ -80,4 +80,16 @@ describe("CoinGecko client", () => {
     const cg = createCoinGeckoClient({ apiKey: KEY, baseUrl: "https://x", fetch: f as unknown as typeof fetch });
     await expect(cg.tokenPriceUsd("X")).rejects.toBeInstanceOf(CoinGeckoError);
   });
+
+  it("ohlcv parses candles oldest first and drops malformed rows", async () => {
+    const body = { data: { attributes: { ohlcv_list: [[200, 2, 3, 1, 2.5, 10], [100, 1, 2, 0.5, 2, 5], [150, 1, null, 1, 1, 1]] } } };
+    const f = vi.fn(async () => ok(body));
+    const cg = createCoinGeckoClient({ apiKey: KEY, baseUrl: "https://x", fetch: f as unknown as typeof fetch });
+    const s = await cg.ohlcv("P", "minute", 1, 3);
+    expect(s.candles.map((c) => c.t)).toEqual([100, 200]);
+    expect(s.candles[1]).toEqual({ t: 200, o: 2, h: 3, l: 1, c: 2.5, v: 10 });
+    expect(s.source).toBe("coingecko");
+    const [url] = f.mock.calls[0] as unknown as [string];
+    expect(url).toContain("/onchain/networks/solana/pools/P/ohlcv/minute?aggregate=1&limit=3&currency=usd&token=base");
+  });
 });
