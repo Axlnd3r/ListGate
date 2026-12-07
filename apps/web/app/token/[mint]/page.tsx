@@ -13,7 +13,7 @@ export default async function TokenPage({ params }: { params: Promise<{ mint: st
   try {
     key = new PublicKey(mint);
   } catch {
-    return <main className="wrap" style={{ paddingTop: 40 }}><div className="err">That is not a Solana address.</div></main>;
+    return <main className="page"><div className="err">That is not a Solana address.</div></main>;
   }
   const d = deps();
 
@@ -22,7 +22,7 @@ export default async function TokenPage({ params }: { params: Promise<{ mint: st
   try {
     owner = (await d.conn.getAccountInfo(key, "confirmed"))?.owner.toBase58() ?? null;
   } catch {
-    return <main className="wrap" style={{ paddingTop: 40 }}><div className="err">The RPC failed while reading {mint}. No numbers are shown. Try again.</div></main>;
+    return <main className="page"><div className="err">The RPC failed while reading {mint}. No numbers are shown. Try again.</div></main>;
   }
   if (owner === PUMPSWAP_PROGRAM_ID) redirect(`/pool/${mint}`);
 
@@ -30,12 +30,12 @@ export default async function TokenPage({ params }: { params: Promise<{ mint: st
   try {
     pools = await d.cg.tokenPools(mint);
   } catch (e) {
-    return <main className="wrap" style={{ paddingTop: 40 }}><div className="err">CoinGecko failed: {(e as Error).message}. No numbers are shown.</div></main>;
+    return <main className="page"><div className="err">CoinGecko failed: {(e as Error).message}. No numbers are shown.</div></main>;
   }
   const supported = pools.filter((p) => p.dex === "pumpswap");
 
   return (
-    <main className="wrap" style={{ paddingTop: 30 }}>
+    <main className="page">
       <div className="eyebrow">Token</div>
       <h1 style={{ margin: "6px 0 4px" }}>{pools[0]?.name.split(" / ")[0] ?? "Pools for this token"}</h1>
       <p className="mono xs muted">{mint}</p>

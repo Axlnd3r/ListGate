@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 
 function Fail({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <main className="wrap" style={{ paddingTop: 40 }}>
+    <main className="page">
       <div className="err">
         <h2 style={{ color: "var(--fail)" }}>{title}</h2>
         {children}
@@ -67,7 +67,7 @@ export default async function PoolPage({
   const symbol = cgPool?.name?.split(" / ")[0] ?? "Token";
 
   return (
-    <main className="wrap">
+    <main className="page">
       <div className="poolhead">
         <span className="ph" />
         <div>
