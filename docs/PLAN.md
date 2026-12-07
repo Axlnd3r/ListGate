@@ -59,6 +59,7 @@
 | V-03 | pm-AMM devnet: SDK package and version; exact signatures of `createMarket`, `resolveMarket` and the market account fields (`endTs`, vault); minimum deposit; name length limit; faucet; burner link format; the web3.js major version it uses | Hydrogen | Task 14 |
 | V-04 | Toolchain in WSL (DeepSeek's clone). Install the Solana CLI and Anchor from their official docs (ask the user before each install command), and record the versions and exact commands. Does a hello-world `anchor build` plus `anchor test` on localnet pass? Do it in a temp folder outside the repo | DeepSeek | Task 12 |
 | V-05 | percolator keeper (`dcccrypto/percolator-oracle-keeper`, `dcccrypto/percolator-launch`): median window, sample cadence, circuit-breaker parameters, engine mark clamp in bps per slot, `MIN_POOL_LIQUIDITY_USD`. Cite file and commit | Luna | Task 6 (labels) |
+| V-06 | pm-AMM SDK on devnet, end to end: real signatures, units, market state, and the measured payout bound (how much an informed buyer can extract versus the deposit). Card file: `docs/tasks/V-06.md` | Astra | TenMon Markets |
 
 ### Schedule (UTC; one active card per worker)
 
