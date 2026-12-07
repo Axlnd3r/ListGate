@@ -6,7 +6,7 @@ TenMon is a listing gate for Solana perps and prediction markets. Give it a toke
 
 > Built during the Solana Perps & Prediction Markets hackathon (Dec 2026). Mainnet is read only; every write goes to devnet. No token. Not financial advice.
 
-Live app: _added after deploy_ · Demo video: _added after recording_
+**Live app: https://tenmon-pink.vercel.app** · Demo video: _added after recording_
 
 ## Why this matters
 
@@ -19,6 +19,14 @@ Permissionless launchers now open markets straight from DEX pools, usually with 
 - A live board of 15 active long-tail PumpSwap pools ($3k–$300k liquidity). The cheapest one could be pushed +10% for about **$246** against a keeper-median oracle, and for about **$3.68** if the oracle read spot inside one transaction. On that pool a $1,000 market is **WARN**; the largest safe market is about **$471**.
 - The oracle design moves the cost by one to two orders of magnitude, more than the pool itself does. That is why TenMon prices the oracle, not just the pool.
 - 9 more pools that CoinGecko listed with $3k+ liquidity held less than $1,000 of quote depth on-chain. TenMon reads the chain and leaves them out instead of trusting the listing.
+
+## In the app
+
+- **Live board and newest coins.** A halftone globe hero with a ticker of the newest PumpSwap coins and their verdicts; a turning sphere of ~110 newest coins (red ring = a $1,000 market would FAIL); a board of active long-tail pools, cheapest to fake first.
+- **Live prices.** The coin's spot price from the pool's reserves on Solana every few seconds, next to CoinGecko's 24 h change.
+- **Live chart per coin.** CoinGecko candles (15 s to 1 h) with the newest candle following the on-chain price, and dashed bands at ±5% and ±10% labelled with what that push costs under the selected oracle.
+- **See the gate in action.** Tabs that call the real API for a real coin and show the request, the response and its latency.
+- **Two numbers, not one.** Every cost is shown next to its low case (nobody corrects the price, which equals the cost against a spot oracle). The true cost sits between them.
 
 ## How it works
 
@@ -43,6 +51,9 @@ GET /api/gate?pool=<PumpSwap pool>&profile=KEEPER_MEDIAN|SPOT_AT_READ|RESOLVER_M
 → 400 not a PumpSwap pool / bad params · 502 { error, source: "rpc" | "coingecko" } (no numbers on a failed source)
 
 POST /api/publish?pool=...&profile=...&size=...   → { signature, explorer, memo, hash, canonicalInput }   (devnet)
+GET  /api/candles?pool=...&tf=15s|1m|5m|1h       → CoinGecko pool OHLCV in USD for the coin
+GET  /api/price?pool=...                          → the coin's spot price from on-chain reserves (cached 4 s)
+GET  /api/universe                                → the newest PumpSwap coins, each priced and given a verdict   (devnet)
 ```
 
 ## Sponsors and data
@@ -57,7 +68,7 @@ Requirements: Node 24 and pnpm 12.
 
 ```bash
 pnpm install --frozen-lockfile
-pnpm typecheck && pnpm test          # 54 tests: hand-computed vectors, property tests, fixtures from mainnet
+pnpm typecheck && pnpm test          # 57 tests: hand-computed vectors, property tests, fixtures from mainnet
 cd apps/web
 # set in your shell (never commit them): COINGECKO_API_KEY, COINGECKO_BASE_URL,
 # MAINNET_RPC_URL, DEVNET_RPC_URL, PUBLISHER_SECRET_KEY (devnet keypair as a JSON array)
