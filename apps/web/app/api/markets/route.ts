@@ -1,8 +1,9 @@
-// GET  /api/markets                     → TenMon Markets (registry memos on devnet + live pm-AMM state)
+// GET  /api/markets                     → MarketsHome: live coins, TenMon markets with on-chain traction, refusals
 // POST /api/markets?pool=&strike=&dur=  → open a gated pm-AMM market on devnet (strike = multiple of spot)
 import { NotPumpSwapPoolError } from "@tenmon/data/pumpswap";
 import { GateSourceError } from "@/lib/gate-service";
-import { MarketRefused, createGatedMarket, marketViews, registry } from "@/lib/markets";
+import { MarketRefused, createGatedMarket } from "@/lib/markets";
+import { marketsHome } from "@/lib/markets-home";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -12,9 +13,7 @@ const lastByIp = new Map<string, number>();
 
 export async function GET(): Promise<Response> {
   try {
-    const reg = await registry();
-    const views = await marketViews(reg.markets.slice(0, 40), reg.resolutions);
-    return Response.json({ markets: views });
+    return Response.json(await marketsHome());
   } catch (e) {
     return Response.json({ error: `Devnet read failed: ${(e as Error).message.replace(/api-key=[^&\s]+/g, "api-key=***")}` }, { status: 502 });
   }

@@ -1,8 +1,10 @@
-// GET  /api/markets/<pda>                                   → one market's state, gate numbers and resolution
-// POST /api/markets/<pda>  { action: "trade", owner, side, amount } → unsigned tx for the burner to sign
+// GET  /api/markets/<pda>                                   → MarketDetail: state, gate numbers, every fill, resolution
+// POST /api/markets/<pda>  { action: "buy" | "trade", owner, side, amount } → unsigned buy tx (amount = collateral)
+// POST /api/markets/<pda>  { action: "sell", owner, side, amount }          → unsigned sell tx (amount = YES/NO tokens)
 // POST /api/markets/<pda>  { action: "claim", owner }               → unsigned claim tx
 // POST /api/markets/<pda>  { action: "resolve" }                    → TenMon resolves (median of 30 samples)
-import { buildClaimTx, buildTradeTx, getMarket, resolveMarket } from "@/lib/markets";
+import { buildClaimTx, buildSellTx, buildTradeTx, resolveMarket } from "@/lib/markets";
+import { marketDetail } from "@/lib/markets-home";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -13,7 +15,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ pda: string }>
   const { pda } = await ctx.params;
   if (!PK.test(pda)) return Response.json({ error: "bad market address" }, { status: 400 });
   try {
-    const m = await getMarket(pda);
+    const m = await marketDetail(pda);
     return m ? Response.json({ market: m }) : Response.json({ error: "Not a TenMon market." }, { status: 404 });
   } catch (e) {
     return Response.json({ error: `Devnet read failed: ${(e as Error).message.replace(/api-key=[^&\s]+/g, "api-key=***")}` }, { status: 502 });
@@ -30,7 +32,11 @@ export async function POST(req: Request, ctx: { params: Promise<{ pda: string }>
     return Response.json({ error: "JSON body required" }, { status: 400 });
   }
   try {
-    if (body.action === "trade") {
+    if (body.action === "sell") {
+      if (!body.owner || !PK.test(body.owner) || (body.side !== "yes" && body.side !== "no")) return Response.json({ error: "owner and side required" }, { status: 400 });
+      return Response.json(await buildSellTx(body.owner, pda, body.side, Number(body.amount)));
+    }
+    if (body.action === "trade" || body.action === "buy") {
       if (!body.owner || !PK.test(body.owner) || (body.side !== "yes" && body.side !== "no")) return Response.json({ error: "owner and side required" }, { status: 400 });
       return Response.json(await buildTradeTx(body.owner, pda, body.side, Number(body.amount)));
     }

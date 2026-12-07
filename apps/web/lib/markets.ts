@@ -12,7 +12,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { AnchorProvider, BN } from "@anchor-lang/core";
 import { PROTOCOL_DAO, PmAmmClient } from "@pm-amm/sdk";
-import { fromRaw, i80f48ToNumber, priceFromReserves, estimateSwapOutput } from "@pm-amm/sdk/math";
+import { capitalPhi, fromRaw, i80f48ToNumber, phi, priceFromReserves, estimateSwapOutput } from "@pm-amm/sdk/math";
 import {
   ComputeBudgetProgram,
   Connection,
@@ -32,10 +32,19 @@ import { MEMO_PROGRAM_ID, publisher } from "./publish";
 
 export const PM_AMM_PROGRAM_ID = new PublicKey("GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y");
 export const TUSD_MINT = new PublicKey(process.env.TUSD_MINT ?? "6F41BwZgTNcxXSdr6i2mGsW2gWqtnhBN7zVahNxjvoUF");
+/** PREDICT's devnet mock USDC (the kit's collateral; its faucet has a global daily cap). */
+export const MUSDC_MINT = new PublicKey("3WQ8hCqTNwjrh8WzE2XyoZoUrd1miPcwWfMkmFPUMEWZ");
+export function collateralSymbol(mint: string): string {
+  return mint === MUSDC_MINT.toBase58() ? "mUSDC" : mint === TUSD_MINT.toBase58() ? "tUSD" : "collateral";
+}
 export const TUSD_DECIMALS = 6;
 export const MAX_DEPOSIT = 250; // tUSD; also bounded by the gate
 export const MIN_DEPOSIT = 5; // below this TenMon refuses to open the market
 const SWAP_FEE = 0.02; // pm-AMM: 2% on the collateral leg
+
+export function devnetConnection(): Connection {
+  return devnet();
+}
 
 function devnet(): Connection {
   const url = process.env.DEVNET_RPC_URL;
@@ -93,6 +102,17 @@ export interface MarketRecord {
   createdAt: number | null;
 }
 
+/** A market TenMon refused to open: the gate found no safe size (published as evidence, costs no rent). */
+export interface RefusalRecord {
+  pool: string;
+  sym: string;
+  cost: string;
+  safe: string;
+  targetBps: number;
+  sig: string;
+  at: number | null;
+}
+
 export interface ResolutionRecord {
   pda: string;
   median: string;
@@ -112,13 +132,19 @@ function kv(text: string): Record<string, string> {
   return out;
 }
 
-let regCache: { t: number; markets: MarketRecord[]; resolutions: Map<string, ResolutionRecord> } | null = null;
+interface Registry {
+  markets: MarketRecord[];
+  resolutions: Map<string, ResolutionRecord>;
+  refusals: RefusalRecord[];
+}
+let regCache: (Registry & { t: number }) | null = null;
 
-export async function registry(force = false): Promise<{ markets: MarketRecord[]; resolutions: Map<string, ResolutionRecord> }> {
+export async function registry(force = false): Promise<Registry> {
   if (!force && regCache && Date.now() - regCache.t < 15_000) return regCache;
   const sigs = await devnet().getSignaturesForAddress(publisher().publicKey, { limit: 1000 }, "confirmed");
   const markets: MarketRecord[] = [];
   const resolutions = new Map<string, ResolutionRecord>();
+  const refusals: RefusalRecord[] = [];
   for (const s of sigs) {
     if (s.err || !s.memo) continue;
     const memo = s.memo.replace(/^\[\d+\]\s*/, "");
@@ -130,6 +156,9 @@ export async function registry(force = false): Promise<{ markets: MarketRecord[]
         dep: Number(m.dep), cost: m.cost ?? "0", safe: m.safe ?? "0", targetBps: Number(m.target_bps ?? 0), hash: m.hash ?? "",
         createdSig: s.signature, createdAt: s.blockTime ?? null,
       });
+    } else if (memo.startsWith("tenmon:refuse:v1 ")) {
+      const m = kv(memo);
+      if (m.pool) refusals.push({ pool: m.pool, sym: m.sym ?? "?", cost: m.cost ?? "0", safe: m.safe ?? "0", targetBps: Number(m.target_bps ?? 0), sig: s.signature, at: s.blockTime ?? null });
     } else if (memo.startsWith("tenmon:resolve:v1 ")) {
       const m = kv(memo);
       if (m.pda && !resolutions.has(m.pda)) {
@@ -137,7 +166,7 @@ export async function registry(force = false): Promise<{ markets: MarketRecord[]
       }
     }
   }
-  regCache = { t: Date.now(), markets, resolutions };
+  regCache = { t: Date.now(), markets, resolutions, refusals };
   return regCache;
 }
 
@@ -152,6 +181,8 @@ export interface MarketView extends MarketRecord {
   secondsLeft: number;
   yesMint: string;
   noMint: string;
+  collateralMint: string;
+  collateral: string; // "tUSD" | "mUSDC"
   resolution: ResolutionRecord | null;
 }
 
@@ -177,7 +208,7 @@ function stateOf(acc: Awaited<ReturnType<PmAmmClient["fetchMarket"]>>, now: numb
   const y = i80f48ToNumber(acc.reserveNo) * scale;
   const price = x + y > 0 && lEff > 0 ? priceFromReserves(x, y, lEff) : null;
   const winner: "yes" | "no" | null = acc.resolved ? (Number(acc.winningSide) === 1 ? "yes" : Number(acc.winningSide) === 2 ? "no" : null) : null;
-  return { endTs, lEff, x, y, price, winner, resolved: Boolean(acc.resolved), yesMint: acc.yesMint.toBase58(), noMint: acc.noMint.toBase58(), name: decodeName(acc.name) };
+  return { endTs, lEff, x, y, price, winner, resolved: Boolean(acc.resolved), yesMint: acc.yesMint.toBase58(), noMint: acc.noMint.toBase58(), collateralMint: acc.collateralMint.toBase58(), name: decodeName(acc.name) };
 }
 
 export async function marketViews(records: MarketRecord[], resolutions: Map<string, ResolutionRecord>): Promise<MarketView[]> {
@@ -201,6 +232,8 @@ export async function marketViews(records: MarketRecord[], resolutions: Map<stri
       secondsLeft: Math.max(0, (s?.endTs ?? r.end) - now),
       yesMint: s?.yesMint ?? "",
       noMint: s?.noMint ?? "",
+      collateralMint: s?.collateralMint ?? TUSD_MINT.toBase58(),
+      collateral: collateralSymbol(s?.collateralMint ?? TUSD_MINT.toBase58()),
       resolution: resolutions.get(r.pda) ?? null,
     };
   });
@@ -214,6 +247,15 @@ export async function getMarket(pda: string): Promise<MarketView | null> {
 }
 
 // ── create (gated) ──
+
+/** Publish a refusal as evidence (a memo costs a fee, no rent). Throttled per pool by the caller. */
+export async function publishRefusal(pool: string, e: MarketRefused): Promise<string> {
+  const d = e.details;
+  const memo = `tenmon:refuse:v1 pool=${pool} sym=${d.sym ?? "?"} cost=${d.cost ?? "0"} safe=${d.safe ?? "0"} target_bps=${d.targetBps ?? "0"}`;
+  const sig = await sendAsPublisher([memoIx(memo, publisher().publicKey)]);
+  regCache = null;
+  return sig;
+}
 
 export class MarketRefused extends Error {
   details: Record<string, string>;
@@ -302,7 +344,7 @@ export async function buildTradeTx(ownerB58: string, pda: string, side: "yes" | 
   const minOut = Math.max(1, Math.floor(est.output * 0.95));
   const ixs: Ix[] = [
     ComputeBudgetProgram.setComputeUnitLimit({ units: 1_400_000 }), // pm-AMM swap math used all of 345k CU
-    createAssociatedTokenAccountIdempotentInstruction(owner, getAssociatedTokenAddressSync(TUSD_MINT, owner), owner, TUSD_MINT),
+    createAssociatedTokenAccountIdempotentInstruction(owner, getAssociatedTokenAddressSync(acc.collateralMint, owner), owner, acc.collateralMint),
     createAssociatedTokenAccountIdempotentInstruction(owner, getAssociatedTokenAddressSync(acc.yesMint, owner), owner, acc.yesMint),
     createAssociatedTokenAccountIdempotentInstruction(owner, getAssociatedTokenAddressSync(acc.noMint, owner), owner, acc.noMint),
     // The protocol DAO receives 50% of the swap fee in the market's collateral; with tUSD its token
@@ -313,6 +355,92 @@ export async function buildTradeTx(ownerB58: string, pda: string, side: "yes" | 
   return { tx: await serializeFor(owner, ixs), quote: fromRaw(est.output, TUSD_DECIMALS) };
 }
 
+/** pm-AMM invariant pieces (same as the SDK's internal findXFromY / findYFromX), u = state variable. */
+const curveY = (u: number, l: number) => l * (u * capitalPhi(u) + phi(u));
+const curveX = (u: number, l: number) => l * (u * capitalPhi(u) + phi(u) - u);
+function solveU(target: number, l: number, f: (u: number, l: number) => number, increasing: boolean): number {
+  let lo = -8, hi = 8;
+  for (let i = 0; i < 60; i++) {
+    const mid = (lo + hi) / 2;
+    const v = f(mid, l);
+    if (increasing ? v < target : v > target) lo = mid;
+    else hi = mid;
+  }
+  return (lo + hi) / 2;
+}
+/**
+ * Collateral out (raw units, before the 2% fee) for selling `t` raw YES (or NO) tokens: put `a` of them into the
+ * pool, take the other side out, and redeem (t − a) pairs, with a chosen so both legs match (bisection).
+ */
+export function estimateSellOutput(x: number, y: number, lEff: number, t: number, side: "yes" | "no"): number {
+  if (!(t > 0 && lEff > 0)) return 0;
+  const otherOut = (a: number) =>
+    side === "yes" ? y - curveY(solveU(x + a, lEff, curveX, false), lEff) : x - curveX(solveU(y + a, lEff, curveY, true), lEff);
+  let lo = 0, hi = t;
+  for (let i = 0; i < 60; i++) {
+    const a = (lo + hi) / 2;
+    if (t - a > otherOut(a)) lo = a;
+    else hi = a;
+  }
+  return Math.max(0, t - (lo + hi) / 2);
+}
+
+export async function buildSellTx(ownerB58: string, pda: string, side: "yes" | "no", tokens: number): Promise<{ tx: string; quote: number }> {
+  if (!(tokens > 0 && tokens <= 1_000_000)) throw new RangeError("Amount of tokens must be positive.");
+  const owner = new PublicKey(ownerB58);
+  const market = new PublicKey(pda);
+  const c = pm();
+  const acc = await c.fetchMarket(market);
+  if (!acc) throw new RangeError("Market not found.");
+  if (acc.resolved) throw new RangeError("Market is resolved: claim instead.");
+  const now = Math.floor(Date.now() / 1000);
+  if (Number(acc.endTs.toString()) <= now) throw new RangeError("Market has ended.");
+  const s = stateOf(acc, now)!;
+  const rawIn = Math.floor(tokens * 10 ** TUSD_DECIMALS);
+  const out = estimateSellOutput(s.x, s.y, s.lEff, rawIn, side) * (1 - SWAP_FEE);
+  const minOut = Math.max(1, Math.floor(out * 0.95));
+  const ixs: Ix[] = [
+    ComputeBudgetProgram.setComputeUnitLimit({ units: 1_400_000 }),
+    createAssociatedTokenAccountIdempotentInstruction(owner, getAssociatedTokenAddressSync(acc.collateralMint, owner), owner, acc.collateralMint),
+    createAssociatedTokenAccountIdempotentInstruction(owner, getAssociatedTokenAddressSync(acc.collateralMint, PROTOCOL_DAO, true), PROTOCOL_DAO, acc.collateralMint),
+    await c.ix.swap({ signer: owner, market, direction: side === "yes" ? "yesToUsdc" : "noToUsdc", amountIn: new BN(rawIn), minOutput: new BN(minOut), creatorAuthority: acc.authority, collateralMint: acc.collateralMint }),
+  ];
+  return { tx: await serializeFor(owner, ixs), quote: fromRaw(out, TUSD_DECIMALS) };
+}
+
+export interface Quote {
+  kind: "buy" | "sell";
+  side: "yes" | "no";
+  amount: number; // collateral in (buy) or tokens in (sell)
+  out: number; // tokens out (buy) or collateral out after the fee (sell), estimated
+  minOut: number; // what the transaction will require (5% slippage)
+  fee: number; // pm-AMM fee in collateral (2% of the collateral leg)
+  yesBefore: number | null;
+  yesAfter: number | null;
+  collateral: string;
+  expiresAt: number; // unix seconds; re-quote after this
+}
+
+/** Pure estimate from the market's current reserves (no transaction). */
+export async function quoteTrade(pda: string, kind: "buy" | "sell", side: "yes" | "no", amount: number): Promise<Quote> {
+  if (!(amount > 0 && amount <= 1_000_000)) throw new RangeError("Amount must be positive.");
+  const acc = await pm().fetchMarket(new PublicKey(pda));
+  if (!acc) throw new RangeError("Market not found.");
+  const now = Math.floor(Date.now() / 1000);
+  if (acc.resolved || Number(acc.endTs.toString()) <= now) throw new RangeError("Market is closed for trading.");
+  const s = stateOf(acc, now)!;
+  const raw = Math.floor(amount * 10 ** TUSD_DECIMALS);
+  const collateral = collateralSymbol(acc.collateralMint.toBase58());
+  if (kind === "buy") {
+    const est = estimateSwapOutput(s.x, s.y, s.lEff, raw * (1 - SWAP_FEE), side);
+    const out = fromRaw(est.output, TUSD_DECIMALS);
+    return { kind, side, amount, out, minOut: out * 0.95, fee: amount * SWAP_FEE, yesBefore: s.price, yesAfter: est.priceAfter, collateral, expiresAt: now + 20 };
+  }
+  const gross = estimateSellOutput(s.x, s.y, s.lEff, raw, side);
+  const out = fromRaw(gross * (1 - SWAP_FEE), TUSD_DECIMALS);
+  return { kind, side, amount, out, minOut: out * 0.95, fee: fromRaw(gross * SWAP_FEE, TUSD_DECIMALS), yesBefore: s.price, yesAfter: null, collateral, expiresAt: now + 20 };
+}
+
 export async function buildClaimTx(ownerB58: string, pda: string): Promise<{ tx: string }> {
   const owner = new PublicKey(ownerB58);
   const market = new PublicKey(pda);
@@ -321,7 +449,7 @@ export async function buildClaimTx(ownerB58: string, pda: string): Promise<{ tx:
   if (!acc?.resolved) throw new RangeError("Market is not resolved yet.");
   const ixs: Ix[] = [
     ComputeBudgetProgram.setComputeUnitLimit({ units: 1_000_000 }),
-    createAssociatedTokenAccountIdempotentInstruction(owner, getAssociatedTokenAddressSync(TUSD_MINT, owner), owner, TUSD_MINT),
+    createAssociatedTokenAccountIdempotentInstruction(owner, getAssociatedTokenAddressSync(acc.collateralMint, owner), owner, acc.collateralMint),
     await c.ix.claimWinnings({ signer: owner, market, collateralMint: acc.collateralMint }),
   ];
   return { tx: await serializeFor(owner, ixs) };
@@ -387,7 +515,7 @@ export async function balancesFor(ownerB58: string, pda: string | null): Promise
   const mints: PublicKey[] = [TUSD_MINT];
   if (pda) {
     const acc = await pm().fetchMarket(new PublicKey(pda));
-    if (acc) mints.push(acc.yesMint, acc.noMint);
+    if (acc) mints.splice(0, 1, acc.collateralMint, acc.yesMint, acc.noMint);
   }
   const atas = mints.map((m) => getAssociatedTokenAddressSync(m, owner));
   const [lamports, infos] = await Promise.all([conn.getBalance(owner), conn.getMultipleParsedAccounts(atas)]);
@@ -395,6 +523,7 @@ export async function balancesFor(ownerB58: string, pda: string | null): Promise
     const v = infos.value[i];
     return v && "parsed" in v.data ? Number((v.data.parsed as { info?: { tokenAmount?: { uiAmount?: number } } }).info?.tokenAmount?.uiAmount ?? 0) : 0;
   };
+  // `tusd` is the balance of this market's collateral (tUSD or mUSDC); kept under that name for the API.
   return { sol: lamports / 1e9, tusd: ui(0), yes: pda ? ui(1) : 0, no: pda ? ui(2) : 0 };
 }
 
