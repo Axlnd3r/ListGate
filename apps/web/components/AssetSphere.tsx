@@ -186,7 +186,7 @@ export function AssetSphere({ assets, slot }: { assets: Asset[]; slot: number })
           <div className="kv"><span className="muted">If the oracle reads spot</span><span>{a.cost10Spot}</span></div>
           <div className="kv"><span className="muted">Max safe market</span><span>{a.maxSafe}</span></div>
           <div className="kv"><span className="muted">Quote depth (on-chain)</span><span>{a.depth}</span></div>
-          <a className="btn" href={`/pool/${a.address}`} style={{ display: "block", textAlign: "center", marginTop: 12 }}>
+          <a className="btn" href={`/pool/${a.address}`} style={{ display: "block", textAlign: "center", marginTop: 10, padding: "8px 12px" }}>
             Price the attack →
           </a>
         </div>
