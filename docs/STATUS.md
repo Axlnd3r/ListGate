@@ -12,9 +12,9 @@ Planned submission **8 Dec 12:00 UTC** (19:00 WIB); hard close 21:00 UTC. **Go/n
 | 4 | T-06 + T-07 | Claude | DONE on `w/claude/sprint`; keeper = V-05 values (26 samples, 14 needed, 91 s) |
 | 5 | T-09 `/api/gate` + T-10 report page | Claude | DONE on `w/claude/sprint`; `next build` ok; local run checked |
 | 6 | Devnet Memo publish of the verdict hash | Claude | DONE: tx 547jahmH…pys5EQ (devnet), sha256(inputs) == hash verified. Publisher 6ZRPW2RFyk9Qt8Hvhi61i6ay4HLNxsys1b1CkuB7Rg12 (key in WSL `~/.config/tenmon/devnet-publisher.json`) |
-| 7 | Merge PR `w/claude/sprint`, then U-6 Vercel deploy | user | next |
-| 8 | T-17 README and submission text | Claude (user: only Claude works) | next |
-| 9 | V-03 + T-14 pm-AMM (stretch) | Claude | after README, if time |
+| 7 | Merge PR `w/claude/sprint` (now includes the redesign), then U-6 Vercel deploy | user | next |
+| 8 | T-17 README, `submission/solana.md`, `submission/video-script.md` | Claude | DONE on `w/claude/sprint` (5ac9967); live URL and video link to fill in |
+| 9 | V-03 + T-14 pm-AMM | — | SKIPPED for 8 Dec (user) |
 | 10 | Video and submission (U-7) | user | 8 Dec |
 
 
