@@ -1,6 +1,7 @@
 import { D, type Decimal } from "@tenmon/core";
 import { redirect } from "next/navigation";
-import { getBoard, type Board } from "@/lib/board";
+import { AssetSphere, type Asset } from "@/components/AssetSphere";
+import { getBoard, getUniverse, type Board } from "@/lib/board";
 import { usd } from "@/lib/fmt";
 
 export const dynamic = "force-dynamic";
@@ -27,12 +28,23 @@ function logShare(v: Decimal, max: Decimal): number {
 
 export default async function Home({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
-  let board: Board | null = null;
-  try {
-    board = await getBoard();
-  } catch {
-    board = null;
-  }
+  const [board, universe] = await Promise.all([
+    getBoard().catch((): Board | null => null),
+    getUniverse().catch((): Board | null => null),
+  ]);
+  const assets: Asset[] = (universe?.rows ?? []).map((r) => ({
+    address: r.address,
+    symbol: r.symbol,
+    name: r.name,
+    image: r.image,
+    verdict: r.verdict1k,
+    cost10: usd(r.cost10Keeper),
+    cost10Spot: usd(r.cost10Spot),
+    maxSafe: usd(r.maxSafeKeeper),
+    depth: usd(r.quoteDepthUsd),
+    createdAt: r.createdAt,
+  }));
+  const newFails = (universe?.rows ?? []).filter((r) => r.verdict1k === "FAIL").length;
   const rows = board?.rows ?? [];
   const cheapest = rows[0];
   const fails = rows.filter((r) => r.verdict1k === "FAIL");
@@ -41,22 +53,39 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
 
   return (
     <main>
-      <div className="wrap hero">
-        <div className="eyebrow">Oracle risk infra for Solana perps &amp; prediction markets</div>
-        <h1>
-          Every market trusts a price.
-          <br />
-          TenMon tells you <em>what it costs to fake it.</em>
-        </h1>
-        <p className="sub">
-          Paste a token or a PumpSwap pool. TenMon reads it from mainnet at one slot, prices every way to push the oracle,
-          and returns PASS / WARN / FAIL with the largest market that is still safe to open.
-        </p>
-        <form action={go} className="search">
-          <input name="q" placeholder="Token mint or PumpSwap pool address" required autoComplete="off" spellCheck={false} />
-          <button className="btn" type="submit">Check price safety</button>
-        </form>
-        {sp.bad ? <p className="small" style={{ color: "var(--fail)" }}>That is not a Solana address.</p> : null}
+      <div className="wrap hero" style={{ paddingTop: 28 }}>
+        <div className="heroGrid2">
+          <div>
+            <div className="eyebrow">Oracle risk infra for Solana perps &amp; prediction markets</div>
+            <h1 style={{ fontSize: "clamp(30px, 4.2vw, 50px)" }}>
+              Every new coin is a market waiting to be listed.
+              <br />
+              <em>What does it cost to fake its price?</em>
+            </h1>
+            <p className="sub">
+              Each card is a coin that just landed on PumpSwap, read from mainnet and priced: how much an attacker must burn
+              to push it 10%, and the largest market that is still safe to open on it.
+              {universe && assets.length > 0 ? (
+                <>
+                  {" "}
+                  Right now <b style={{ color: "var(--fail)" }}>{newFails} of {assets.length}</b> fail a $1,000 market.
+                </>
+              ) : null}
+            </p>
+            <form action={go} className="search">
+              <input name="q" placeholder="Token mint or PumpSwap pool address" required autoComplete="off" spellCheck={false} />
+              <button className="btn" type="submit">Check price safety</button>
+            </form>
+            {sp.bad ? <p className="small" style={{ color: "var(--fail)" }}>That is not a Solana address.</p> : null}
+          </div>
+          <div>
+            {assets.length > 0 ? (
+              <AssetSphere assets={assets} slot={universe!.slot} />
+            ) : (
+              <div className="err">The newest coins could not be loaded (RPC or CoinGecko failed). No numbers are shown.</div>
+            )}
+          </div>
+        </div>
 
         {board && rows.length > 0 ? (
           <div className="stats">

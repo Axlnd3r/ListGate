@@ -30,6 +30,7 @@ export interface CgPool {
   endpoint: string;
   baseSymbol?: string;
   imageUrl?: string | null;
+  createdAt?: string | null;
 }
 
 export interface CoinGeckoClient {
@@ -127,6 +128,7 @@ export function createCoinGeckoClient(opts: {
       priceUsd: s(num(a.base_token_price_usd, endpoint, "base_token_price_usd")),
       quotePriceUsd: s(num(a.quote_token_price_usd, endpoint, "quote_token_price_usd")),
       endpoint,
+      createdAt: typeof a.pool_created_at === "string" ? a.pool_created_at : null,
     };
   }
 
