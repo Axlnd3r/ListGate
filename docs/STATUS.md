@@ -1,5 +1,23 @@
 # STATUS (kept by Claude)
 
+## Sprint to the Solana deadline (from 2026-12-07; see DECISIONS 2026-12-07)
+
+Planned submission **8 Dec 12:00 UTC** (19:00 WIB); hard close 21:00 UTC. **Go/no-go: 8 Dec 00:00 UTC** (07:00 WIB): `/api/gate` and the report page must be live, or the Solana entry is dropped.
+
+| Order | Work | Who | State |
+|---|---|---|---|
+| 1 | Merge T-02 PR | user | waiting |
+| 2 | Fill `~/.config/tenmon/.env` (Helius) | user | waiting |
+| 3 | T-05 PumpSwap reader | Claude | next |
+| 4 | T-06 (reduced) + T-07 | Claude | |
+| 5 | T-09 `/api/gate` + T-10 report page | Claude | |
+| 6 | Devnet Memo publish of the verdict hash | Claude | |
+| 7 | U-6 Vercel deploy (explicit yes) | user | |
+| 8 | T-17 README and submission text | luna | can start now |
+| 9 | V-03 pm-AMM facts (stretch T-14) | hydrogen | can start now |
+| 10 | Video and submission (U-7) | user | 8 Dec |
+
+
 Lifecycle: TODO → IN_PROGRESS → CLAUDE_REVIEW → (CHANGES → IN_PROGRESS) → APPROVED → MERGED. See `docs/TEAM.md` §3.
 
 | Card | Title | Worker | Branch | State | Updated (UTC) |
@@ -8,11 +26,11 @@ Lifecycle: TODO → IN_PROGRESS → CLAUDE_REVIEW → (CHANGES → IN_PROGRESS) 
 | V-00 | Smoke test | hydrogen | `w/hydrogen/V-00` | MERGED to `ops` (`a8fc393`) | 2026-12-04 |
 | V-00 | Smoke test | luna | `w/luna/V-00` | MERGED to `ops` (`a8fc393`), after one fix round | 2026-12-04 |
 | V-01 | PumpSwap facts | deepseek | `w/deepseek/V-01` | MERGED to `ops` (re-checked live by Claude; T-05 interface extended) | 2026-12-04 |
-| T-02 | Constant-product math | deepseek | `w/deepseek/T-02` | TODO (next; T-01 is on `main`) | 2026-12-04 |
+| T-02 | Constant-product math | deepseek | `w/deepseek/T-02` | APPROVED (Claude rerun: typecheck 0, 20/20 tests, diff --check ok); PR for the user to merge | 2026-12-07 |
 | T-01 | Workspace scaffold | hydrogen | `w/hydrogen/T-01` | MERGED to `main` (PR #2, `c5a0f6e`; CI green on PR and on `main`) | 2026-12-04 |
 | V-03 | pm-AMM facts | hydrogen | `w/hydrogen/V-03` | TODO (next) | 2026-12-04 |
 | V-02 | CoinGecko facts | luna | `w/luna/V-02` | MERGED to `ops` (attribution text corrected by Claude, see DECISIONS) | 2026-12-04 |
-| V-05 | percolator keeper facts | luna | `w/luna/V-05` | TODO (next) | 2026-12-04 |
+| V-05 | percolator keeper facts | luna | `w/luna/V-05` | CLAUDE_REVIEW (report pushed 2026-12-04) | 2026-12-07 |
 
 V-00 review (Claude, 2026-12-04). All three: Node v24.23.0 from nvm, pnpm 12.26.0, Python 3.12.3, git 2.43.0, `git show origin/ops:AGENTS.md` OK, push of their own branch OK, one file each, no secrets. Models seen: DeepSeek `opencode/deepseek-v4.1-flash-free`, Hydrogen "Gemini 4 Hydrogen (High)" (agy 1.5.24), Luna GPT-6 Luna (Codex 0.174.0). Process notes for the lane re-check:
 - Luna's report commit had no body, and it ran commands through `rtk`, so its quoted output was condensed. Cause: Codex loads the user's personal `~/.codex/AGENTS.md`. AGENTS.md now requires plain commands and the report body.

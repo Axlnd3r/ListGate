@@ -177,3 +177,15 @@ Newest last. Each entry: what was decided, why, and what it replaced. Claude kee
   - the on-chain per-fee ceil rounding (≤ 1 raw unit per fee) is not modelled and is stated in the methodology. That is far below the precision of any verdict.
 
   Why: without these, T-05 could not honestly label reserves or fees `exact`.
+
+## 2026-12-07
+
+- **Scope cut for the Solana deadline (user: "A1, B1").** At 7 Dec 00:45 UTC only T-01 was merged and T-02 was waiting for review; 13 cards had not started, with about 35 hours left to the planned submission (8 Dec 12:00 UTC). The 8 Dec scope is now:
+  - **Kept (core demo):** T-02 math, PumpSwap reader (T-05), profiles `SPOT_AT_READ` and `KEEPER_MEDIAN` with scenarios (T-06, reduced), reward, verdict and hash (T-07), `/api/gate` (T-09), one token report page (T-10), README and submission text (T-17), deploy (U-6), video (U-7).
+  - **Replaced:** the Anchor board program (T-12, T-13) becomes a devnet **SPL Memo** transaction that carries the verdict hash. Still checkable on-chain, a few hours instead of more than a day, and no Anchor toolchain (V-04 dropped for 8 Dec).
+  - **Stretch, only if the core is live by 8 Dec 00:00 UTC:** pm-AMM gated market (T-14, needs V-03).
+  - **Moved to the CoinGecko phase (15 Dec):** T-03 and T-08 (independent reference and parity; the T-02 hand vectors stay as the check), T-04 depth beyond what the page needs, T-12, T-13, T-15, T-16, T-11 (folded into T-10 and T-17).
+  - **Go/no-go:** if `/api/gate` and the report page are not live by **8 Dec 00:00 UTC**, the Solana entry is dropped and work moves to the CoinGecko track.
+  - Weakness, stated plainly: without pm-AMM, the link to prediction markets is in the story ("check before you list a market"), not in the demo.
+- **Claude writes the critical-path code** (user, B1). This lifts the "no product code" rule for the cards above until 8 Dec. Workers take side cards in parallel (Luna: README and submission text; Hydrogen: V-03). Claude's code still goes through a `w/claude/<card>` branch and a PR that the user merges; CI must be green.
+- **Mainnet RPC moves to Helius** (user got Helius access, 2026-12-07). Why: it does not end on 11 Dec like the OrbitFlare free week, and its key-in-URL form works from Vercel. OrbitFlare stays as `ORBITFLARE_RPC_URL`, a fallback. Both are credited as sponsors.
