@@ -2,7 +2,7 @@
 
 ## Sprint to the Solana deadline (from 2026-12-07; see DECISIONS 2026-12-07)
 
-Planned submission **8 Dec 12:00 UTC** (19:00 WIB); hard close 21:00 UTC. **Go/no-go: MET** on 7 Dec 06:20 UTC (live at https://tenmon-pink.vercel.app). Remaining: merge the PR from `w/claude/sprint` (README/URL adda638 + TenMon Markets 5566116, ff842c4), check production, record the video, submit.
+Planned submission **8 Dec 12:00 UTC** (19:00 WIB); hard close 21:00 UTC. **Go/no-go: MET** on 7 Dec 06:20 UTC (live at https://tenmon-pink.vercel.app). Remaining: merge the PR from `w/claude/sprint` (Markets + data layer, up to d321e33), run T-18 (Astra), Claude review and production check, record the video, submit.
 
 | Order | Work | Who | State |
 |---|---|---|---|
@@ -15,7 +15,9 @@ Planned submission **8 Dec 12:00 UTC** (19:00 WIB); hard close 21:00 UTC. **Go/n
 | 7 | U-6 Vercel deploy | user + Claude | DONE 2026-12-07 06:20 UTC: https://tenmon-pink.vercel.app (main 4542931). Verified: pages/APIs 200, live data filled, devnet publish from production tx 2YH53ab5…YnU, sha256(inputs) == hash |
 | 8 | T-17 README, `submission/solana.md`, `submission/video-script.md` | Claude | DONE on `w/claude/sprint` (5ac9967); live URL and video link to fill in |
 | 9 | TenMon Markets on pm-AMM (devnet) | Claude | DONE on `w/claude/sprint` (5566116, ff842c4): gated create, burner trade, median resolve, claim, all verified on devnet and in the browser UI. Live after the PR is merged |
-| 9a | V-06 pm-AMM SDK spike (parallel check) | astra | Fix round 1 written (`docs/tasks/V-06.md`); waiting for the rerun |
+| 9a | V-06 pm-AMM SDK spike (parallel check) | astra | Not needed any more (Markets verified end to end by Claude); Claude recommends not rerunning it |
+| 9b | Markets data layer: traction from chain, live coins, sell + quotes, keeper, refusals, fixture mode | Claude | DONE on `w/claude/sprint` (772c995, d321e33); sell matched devnet to 0.00002 tUSD; keeper opened its first market |
+| 9c | T-18 Markets UI (Rarible structure, TenMon red) | astra | TODO: starts after the user merges PR `w/claude/sprint` → `main` (`tenmon astra T-18`); 4-hour box |
 | 10 | Video and submission (U-7) | user | 8 Dec |
 
 
