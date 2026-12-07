@@ -43,6 +43,7 @@ export interface MarketCard extends MarketView {
 
 export interface MarketDetail extends MarketCard {
   fixture?: true;
+  at: string; // ISO time of this read
   fills: Fill[]; // every trade on this market, oldest first (team trades flagged)
   coin: LiveCoin | null; // present while the coin is on the live board
 }
@@ -65,6 +66,7 @@ export interface MarketsHome {
     teamTrades: number;
     collateral: string; // display unit of volume and fees
     counted: string; // what is counted, in words
+    partial?: true; // some markets' trade histories could not be read: the totals are a lower bound
   };
   featured: MarketCard | null;
   coins: LiveCoin[];
@@ -107,7 +109,7 @@ async function cards(views: MarketView[], board: Board | null): Promise<{ cards:
   const images = new Map((board?.rows ?? []).map((r) => [r.address, r.image]));
   const stats = await inBatches(views, 6, (v) =>
     marketStats(v.pda, { collateral: v.collateralMint, yes: v.yesMint, no: v.noMint }, v.resolved).catch(
-      (): MarketStats => ({ trades: 0, traders: 0, volume: 0, fees: 0, teamTrades: 0, lastTradeAt: null, fills: [] }),
+      (e): MarketStats => ({ trades: 0, traders: 0, volume: 0, fees: 0, teamTrades: 0, lastTradeAt: null, fills: [], error: `Trade history read failed: ${(e as Error).message.replace(/api-key=[^&\s]+/g, "api-key=***").slice(0, 160)}` }),
     ),
   );
   const list = views.map((v, i) => {
@@ -141,6 +143,7 @@ export async function marketsHome(): Promise<MarketsHome> {
       refused: reg.refusals.length,
       ...t,
       collateral: collaterals.length === 1 ? collaterals[0]! : collaterals.join(" + ") || "tUSD",
+      ...(stats.some((x) => x.error) ? { partial: true as const } : {}),
       counted: "Confirmed pm-AMM swaps on TenMon markets (buys and sells; not faucets, deposits, claims or keeper actions), excluding the team's test wallets. Fees are pm-AMM's 2%.",
     },
     featured,
@@ -151,7 +154,7 @@ export async function marketsHome(): Promise<MarketsHome> {
 }
 
 export async function marketDetail(pda: string): Promise<MarketDetail | null> {
-  if (FIXTURE) return { ...(fixtureDetail as unknown as MarketDetail), pda, fixture: true };
+  if (FIXTURE) return { ...(fixtureDetail as unknown as MarketDetail), pda, at: fixtureHome.at, fixture: true };
   kickKeeper();
   const reg = await registry();
   const rec = reg.markets.find((m) => m.pda === pda);
@@ -163,5 +166,5 @@ export async function marketDetail(pda: string): Promise<MarketDetail | null> {
   const { fills, ...rest } = stats;
   const row = board?.rows.find((r) => r.address === view.pool);
   const card: MarketCard = { ...view, status: statusOf(view), image: row?.image ?? null, stats: { ...rest, lastFill: fills[fills.length - 1] ?? null } };
-  return { ...card, fills, coin: row ? coinOf(row, card.status === "open" ? [card] : []) : null };
+  return { ...card, at: new Date().toISOString(), fills, coin: row ? coinOf(row, card.status === "open" ? [card] : []) : null };
 }

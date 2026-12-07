@@ -271,6 +271,14 @@ function clockUtc(ts: number): string {
   return `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")} UTC`;
 }
 
+/** The coin's symbol from CoinGecko's pool name ("COIN / SOL"; CoinGecko lists the coin first), kept short. */
+function symbolOf(poolName: string | undefined, reversed: boolean): string {
+  const parts = (poolName ?? "").split(" / ");
+  const raw = (reversed && QUOTE_LIKE_SYMBOLS.has((parts[0] ?? "").toUpperCase()) ? parts[1] : parts[0]) ?? "";
+  return raw.replace(/[^\p{L}\p{N}$._-]/gu, "").slice(0, 12) || "COIN";
+}
+const QUOTE_LIKE_SYMBOLS = new Set(["SOL", "WSOL", "USDC", "USDT"]);
+
 function fmtStrike(x: number): string {
   if (x >= 1) return x.toFixed(4);
   return x.toPrecision(4);
@@ -285,18 +293,27 @@ export async function createGatedMarket(p: { pool: string; strikeMult: number; d
   await assertPublisherReserve(devnet(), CREATE_FLOOR_SOL, "TenMon's devnet wallet is low on SOL for market rent. Try again later.");
   const pre = await buildGateReport({ pool: p.pool, profile: "RESOLVER_MEDIAN", stake: { kind: "perps", positionLimitUsd: "1" } }, deps());
   const pp = pre.report.input.pool;
-  if (coinIsQuote(pp.baseMint, pp.quoteMint)) throw new RangeError("v1 markets support coin/SOL pools where the coin is the pool's base.");
-  const spot = pp.quoteReserve.value.div(pp.baseReserve.value).times(pp.quoteUsd.value);
-  const strike = new D(fmtStrike(spot.times(p.strikeMult).toNumber()));
-  const gate = await buildGateReport({ pool: p.pool, profile: "RESOLVER_MEDIAN", stake: { kind: "pm", vaultUsd: "1", strikeUsd: strike.toFixed() } }, deps());
+  // The gate prices moves of the pool's BASE price (its spot = quoteReserve / baseReserve × quote USD).
+  const baseSpotUsd = pp.quoteReserve.value.div(pp.baseReserve.value).times(pp.quoteUsd.value);
+  // Most PumpSwap pools hold coin/SOL; some hold SOL/coin (SOL as the base). Then the coin's USD price is
+  // baseReserve / quoteReserve × SOL's USD price, and a coin move of ×k is a pool-base move of ×1/k, exactly.
+  const reversed = coinIsQuote(pp.baseMint, pp.quoteMint);
+  const coinSpot = reversed
+    ? pp.baseReserve.value.div(pp.quoteReserve.value).times((await deps().cg.tokenPriceUsd(pp.baseMint)).value)
+    : baseSpotUsd;
+  const strike = new D(fmtStrike(coinSpot.times(p.strikeMult).toNumber()));
+  const k = strike.div(coinSpot); // the coin move the market asks about (after rounding the strike)
+  const gateStrike = reversed ? baseSpotUsd.div(k) : strike;
+  const gate = await buildGateReport({ pool: p.pool, profile: "RESOLVER_MEDIAN", stake: { kind: "pm", vaultUsd: "1", strikeUsd: gateStrike.toFixed() } }, deps());
   const pt = gate.report.perTarget[0]!;
   const cost = pt.range.headline.costUsd!;
   const safe = gate.report.overall.maxSafeUsd; // cost / S for a pm market
   const deposit = Math.min(MAX_DEPOSIT, Math.floor(safe.toNumber()));
-  const sym = (gate.cgPool?.name ?? "COIN").split(" / ")[0]!.replace(/[^\w$.-]/g, "").slice(0, 12) || "COIN";
+  const coinMoveBps = Math.max(1, Math.round(k.minus(1).abs().times(10_000).toNumber()));
+  const sym = symbolOf(gate.cgPool?.name, reversed);
   if (deposit < MIN_DEPOSIT) {
     throw new MarketRefused(`TenMon refuses: faking this resolution costs only $${cost.toFixed(2)}, so even a $${MIN_DEPOSIT} market would not be safe.`, {
-      cost: cost.toFixed(2), safe: safe.toFixed(2), targetBps: String(pt.range.targetMoveBps), sym,
+      cost: cost.toFixed(2), safe: safe.toFixed(2), targetBps: String(coinMoveBps), sym,
     });
   }
 
@@ -309,7 +326,7 @@ export async function createGatedMarket(p: { pool: string; strikeMult: number; d
   // 3. Announce it on-chain (registry memo).
   const rec: MarketRecord = {
     id: res.marketId, pda: res.marketPda, pool: p.pool, strike: strike.toFixed(), sym, end: endTs, dep: deposit,
-    cost: cost.toFixed(2), safe: safe.toFixed(2), targetBps: pt.range.targetMoveBps, hash: gate.report.assumptionsHash.slice(0, 16),
+    cost: cost.toFixed(2), safe: safe.toFixed(2), targetBps: coinMoveBps, hash: gate.report.assumptionsHash.slice(0, 16),
     createdSig: res.signature, createdAt: Math.floor(Date.now() / 1000),
   };
   const memo = `tenmon:market:v1 id=${rec.id} pda=${rec.pda} pool=${rec.pool} strike=${rec.strike} sym=${rec.sym} end=${rec.end} dep=${rec.dep} cost=${rec.cost} safe=${rec.safe} target_bps=${rec.targetBps} hash=${rec.hash}`;

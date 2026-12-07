@@ -17,6 +17,7 @@ const TEAM_WALLETS = new Set<string>([
   "7h3TfFEsCVo9v5epazPEZr96qQhfqiiT4Qqz7kC8rKPR",
   "DvQiD7QpcF2CkrhdEtRzsqvds2xTeMnJ1Zt91D6sCo1v",
   "7krf3SmsUourFhmRc1dzXnGZ82YKLkzRt16686AA1bXW",
+  "DHnoU4q3vh1zjX9KZ47Q6DNE1r7XFMZKMSSe6PE2SeiP", // Claude's browser burner, T-18 review (7 Dec)
   ...(process.env.TEAM_WALLETS ?? "").split(",").map((s) => s.trim()).filter(Boolean),
 ]);
 export const isTeamWallet = (w: string) => TEAM_WALLETS.has(w);
@@ -42,6 +43,7 @@ export interface MarketStats {
   teamTrades: number;
   lastTradeAt: number | null;
   fills: Fill[]; // every trade (team included, flagged), oldest first
+  error?: string; // set when the read failed: the zeros above are then unknown, not confirmed
 }
 
 const EMPTY: MarketStats = { trades: 0, traders: 0, volume: 0, fees: 0, teamTrades: 0, lastTradeAt: null, fills: [] };
