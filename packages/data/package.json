@@ -1,0 +1,23 @@
+{
+  "name": "@tenmon/data",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./coingecko": "./src/coingecko/index.ts",
+    "./pumpswap": "./src/pumpswap/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@solana/web3.js": "^1.99.0",
+    "@tenmon/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}
