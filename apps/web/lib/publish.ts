@@ -29,7 +29,7 @@ export function memoText(report: GateReport, profile: ProfileKind): string {
   ].join(" ");
 }
 
-function publisher(): Keypair {
+export function publisher(): Keypair {
   const raw = process.env.PUBLISHER_SECRET_KEY;
   if (!raw) throw new Error("Publishing is not configured (PUBLISHER_SECRET_KEY is missing).");
   return Keypair.fromSecretKey(Uint8Array.from(JSON.parse(raw) as number[]));

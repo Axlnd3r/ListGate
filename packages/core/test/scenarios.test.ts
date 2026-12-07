@@ -56,12 +56,21 @@ describe("costRange (PLAN Task 6 hand vectors)", () => {
     close(r.upper.costUsd!, "68.9666838744615");
   });
 
-  it("resolverMedian, 1000 bps", () => {
-    const r = costRange(G(), resolverMedian(), 1000, DEFAULT_ARB_CLOSE_SEC, DEFAULT_BUNDLE_TIP_USD);
+  it("30-sample median 20 s apart (PLAN resolver vector), 1000 bps", () => {
+    const plan = medianProfile("RESOLVER_MEDIAN", 30, new D(20), "manual", "exact");
+    const r = costRange(G(), plan, 1000, DEFAULT_ARB_CLOSE_SEC, DEFAULT_BUNDLE_TIP_USD);
     expect(r.headline.scenario).toBe("C_TIMED");
     close(r.headline.costUsd!, "38.2934022204774");
     close(r.upper.costUsd!, "1795.00322908488");
     expect(r.upper.pushes).toBe(750);
+  });
+
+  it("resolverMedian (15 s apart): same 16 samples to win, 225 s hold", () => {
+    const r = costRange(G(), resolverMedian(), 1000, DEFAULT_ARB_CLOSE_SEC, DEFAULT_BUNDLE_TIP_USD);
+    expect(resolverMedian().holdSec.value.toFixed()).toBe("225");
+    close(r.headline.costUsd!, "38.2934022204774"); // 16 × 2.39333763877984
+    expect(r.upper.pushes).toBe(563); // ceil(225 / 0.4)
+    close(r.upper.costUsd!, "1347.44909063304992"); // 563 × 2.39333763877984
   });
 
   it("spotAtRead(false) makes A not applicable", () => {

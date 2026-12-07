@@ -1,0 +1,96 @@
+{
+ "id": 29805754644140,
+ "pda": "CGVd7XUF2DRjGKhoJureLoCSP7qZvu2Nzi9iQ6waeNiu",
+ "pool": "2aFWuy7TagUtcm8Mj4jx4sh3rCoQgEBpep9v9dcPzGcy",
+ "strike": "0.00002731",
+ "sym": "Jesus",
+ "end": 1796640540,
+ "dep": 87,
+ "cost": "262.77",
+ "safe": "87.59",
+ "targetBps": 1003,
+ "hash": "0a5432bc47b2a8a7",
+ "createdSig": "LqqGcDPvgsXUfTKPcdwcYoNHr7wmSgufGviFjiUdU4KU3eAbq7Vh8okscPb23Vr9pFp5E24dEbFmQBqysxxpQhT",
+ "createdAt": 1796633343,
+ "name": "Will Jesus be above $0.00002731 at 10:49 UTC?",
+ "yesPrice": 0.4999927549720921,
+ "resolved": false,
+ "winner": null,
+ "vaultTusd": 87.000068,
+ "secondsLeft": 7057,
+ "yesMint": "AwUPjpGr66i8fBSjWUA8KT8m5wHiMMf4H6DpRTvEAbwr",
+ "noMint": "AwzRKP2dVwLKzjXPJkAJYktsYe68RxGkZbwUDLdztUnt",
+ "collateralMint": "6F41BwZgTNcxXSdr6i2mGsW2gWqtnhBN7zVahNxjvoUF",
+ "collateral": "tUSD",
+ "resolution": null,
+ "status": "open",
+ "image": "https://assets.geckoterminal.com/5if9foao2x9r5398thaq40nwjxgy",
+ "stats": {
+  "trades": 0,
+  "traders": 0,
+  "volume": 0,
+  "fees": 0,
+  "teamTrades": 2,
+  "lastTradeAt": 1796633359,
+  "lastFill": {
+   "sig": "51zhLyHW4hHKu8QkJdVTuZ7m6whjVktwSJ5yQSobWkDKePVbzmcNStPqWY4CmHSBAowtq5JtVAvhZ4eXJsRV1d6S",
+   "t": 1796633359,
+   "trader": "DvQiD7QpcF2CkrhdEtRzsqvds2xTeMnJ1Zt91D6sCo1v",
+   "team": true,
+   "fee": 0.195998,
+   "kind": "sell",
+   "side": "yes",
+   "collateral": 9.603933999999995,
+   "tokens": 18.943265,
+   "yesPrice": 0.5069840917075275
+  }
+ },
+ "fills": [
+  {
+   "sig": "3rS3M5ZvsUfH4dFgiby3zYhNcZQZ5E3WT4LSKcxjtQMGizU2miVGvCPqthveVFAYoQGqYb7vRWaHhrmgZJvqq1vf",
+   "t": 1796633357,
+   "trader": "DvQiD7QpcF2CkrhdEtRzsqvds2xTeMnJ1Zt91D6sCo1v",
+   "team": true,
+   "fee": 0.20000000000000007,
+   "kind": "buy",
+   "side": "yes",
+   "collateral": 10,
+   "tokens": 18.943265,
+   "yesPrice": 0.5278921030772679
+  },
+  {
+   "sig": "51zhLyHW4hHKu8QkJdVTuZ7m6whjVktwSJ5yQSobWkDKePVbzmcNStPqWY4CmHSBAowtq5JtVAvhZ4eXJsRV1d6S",
+   "t": 1796633359,
+   "trader": "DvQiD7QpcF2CkrhdEtRzsqvds2xTeMnJ1Zt91D6sCo1v",
+   "team": true,
+   "fee": 0.195998,
+   "kind": "sell",
+   "side": "yes",
+   "collateral": 9.603933999999995,
+   "tokens": 18.943265,
+   "yesPrice": 0.5069840917075275
+  }
+ ],
+ "coin": {
+  "pool": "2aFWuy7TagUtcm8Mj4jx4sh3rCoQgEBpep9v9dcPzGcy",
+  "symbol": "Jesus",
+  "name": "Jesus / SOL",
+  "image": "https://assets.geckoterminal.com/5if9foao2x9r5398thaq40nwjxgy",
+  "createdAt": "2026-12-07T08:45:07Z",
+  "priceUsd": 3.2375899747771006e-05,
+  "change24hPct": 3.16,
+  "volume24hUsd": 4988.7222954943,
+  "depthUsd": 5908.92961252253,
+  "verdict": "WARN",
+  "cost10Usd": 236.30884241577482,
+  "maxSafeUsd": 491.4938105115166,
+  "slot": 478525589,
+  "markets": [
+   {
+    "pda": "CGVd7XUF2DRjGKhoJureLoCSP7qZvu2Nzi9iQ6waeNiu",
+    "yesPrice": 0.4999927549720921,
+    "secondsLeft": 7057
+   }
+  ]
+ }
+}
