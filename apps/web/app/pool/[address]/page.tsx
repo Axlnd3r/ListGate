@@ -2,6 +2,7 @@ import type { ProfileKind } from "@tenmon/core";
 import { COINGECKO_ATTRIBUTION } from "@tenmon/data/coingecko";
 import { NotPumpSwapPoolError } from "@tenmon/data/pumpswap";
 import { PoolExplorer } from "@/components/PoolExplorer";
+import { CreateMarket } from "@/components/CreateMarket";
 import { PublishButton } from "@/components/PublishButton";
 import { SourcedNumber } from "@/components/SourcedNumber";
 import { deps, rpcProvider } from "@/lib/env";
@@ -85,6 +86,13 @@ export default async function PoolPage({
       </div>
 
       <PoolExplorer snap={toSnapshot(pool)} initialProfile={profile} initialSize={size} />
+
+      <section style={{ paddingTop: 16 }}>
+        <div className="card">
+          <h3>Open a gated prediction market</h3>
+          <CreateMarket pool={address} symbol={symbol} />
+        </div>
+      </section>
 
       <section>
         <div className="grid3">

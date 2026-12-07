@@ -1,0 +1,409 @@
+// TenMon Markets (DEVNET): PREDICT pm-AMM price markets on new coins, sized and resolved by TenMon.
+//  - The deposit (LP liquidity) is capped at the gate's largest safe market under TenMon's resolver,
+//    so faking the resolution price costs at least S× what the market can pay out.
+//  - Resolution: median of the coin's price at 30 sample times 15 s apart before the end (CoinGecko
+//    15-second candles), published as an SPL Memo with the samples' hash.
+//  - Collateral: TenMon's devnet test dollar "tUSD" (the official mUSDC faucet hit a global cap; the
+//    pm-AMM program accepts any SPL collateral mint — @pm-amm/sdk 0.2.0 CreateMarketInput.collateralMint).
+//  - Registry: every market TenMon creates is announced in a devnet SPL Memo by the publisher key, so
+//    the list is rebuilt from chain, not from a private database.
+// Mainnet is never written. All amounts here are devnet test units.
+import "server-only";
+import { createHash } from "node:crypto";
+import { AnchorProvider, BN } from "@anchor-lang/core";
+import { PROTOCOL_DAO, PmAmmClient } from "@pm-amm/sdk";
+import { fromRaw, i80f48ToNumber, priceFromReserves, estimateSwapOutput } from "@pm-amm/sdk/math";
+import {
+  ComputeBudgetProgram,
+  Connection,
+  PublicKey,
+  SystemProgram,
+  Transaction,
+  TransactionInstruction,
+  VersionedTransaction,
+  type TransactionInstruction as Ix,
+} from "@solana/web3.js";
+import { createAssociatedTokenAccountIdempotentInstruction, createMintToInstruction, getAssociatedTokenAddressSync } from "@solana/spl-token";
+import { D, resolveFromCandles } from "@tenmon/core";
+import { coinIsQuote } from "./coin";
+import { chartClient, deps } from "./env";
+import { buildGateReport } from "./gate-service";
+import { MEMO_PROGRAM_ID, publisher } from "./publish";
+
+export const PM_AMM_PROGRAM_ID = new PublicKey("GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y");
+export const TUSD_MINT = new PublicKey(process.env.TUSD_MINT ?? "6F41BwZgTNcxXSdr6i2mGsW2gWqtnhBN7zVahNxjvoUF");
+export const TUSD_DECIMALS = 6;
+export const MAX_DEPOSIT = 250; // tUSD; also bounded by the gate
+export const MIN_DEPOSIT = 5; // below this TenMon refuses to open the market
+const SWAP_FEE = 0.02; // pm-AMM: 2% on the collateral leg
+
+function devnet(): Connection {
+  const url = process.env.DEVNET_RPC_URL;
+  if (!url || !/devnet/.test(url)) throw new Error("DEVNET_RPC_URL must point to devnet.");
+  return new Connection(url, "confirmed");
+}
+
+/** Minimal Anchor wallet over the devnet publisher keypair (the ESM build has no `Wallet` export). */
+function keypairWallet(kp: ReturnType<typeof publisher>) {
+  const sign = <T extends Transaction | VersionedTransaction>(tx: T): T => {
+    if (tx instanceof VersionedTransaction) tx.sign([kp]);
+    else tx.partialSign(kp);
+    return tx;
+  };
+  return {
+    publicKey: kp.publicKey,
+    payer: kp,
+    signTransaction: async <T extends Transaction | VersionedTransaction>(tx: T) => sign(tx),
+    signAllTransactions: async <T extends Transaction | VersionedTransaction>(txs: T[]) => txs.map(sign),
+  };
+}
+
+let client: PmAmmClient | null = null;
+export function pm(): PmAmmClient {
+  if (client) return client;
+  const conn = devnet();
+  const provider = new AnchorProvider(conn, keypairWallet(publisher()), { commitment: "confirmed" });
+  client = new PmAmmClient({ connection: conn, programId: PM_AMM_PROGRAM_ID, collateralMint: TUSD_MINT, provider, commitment: "confirmed" });
+  return client;
+}
+
+function memoIx(text: string, signer: PublicKey): TransactionInstruction {
+  return new TransactionInstruction({ programId: MEMO_PROGRAM_ID, keys: [{ pubkey: signer, isSigner: true, isWritable: false }], data: Buffer.from(text, "utf8") });
+}
+
+async function sendAsPublisher(ixs: Ix[]): Promise<string> {
+  return pm().sendIxs(ixs);
+}
+
+// ── registry (memos by the publisher) ──
+
+export interface MarketRecord {
+  id: number;
+  pda: string;
+  pool: string;
+  strike: string;
+  sym: string;
+  end: number;
+  dep: number;
+  cost: string;
+  safe: string;
+  targetBps: number;
+  hash: string;
+  createdSig: string;
+  createdAt: number | null;
+}
+
+export interface ResolutionRecord {
+  pda: string;
+  median: string;
+  strike: string;
+  outcome: "yes" | "no";
+  n: number;
+  samplesHash: string;
+  sig: string;
+}
+
+function kv(text: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const part of text.split(/\s+/)) {
+    const i = part.indexOf("=");
+    if (i > 0) out[part.slice(0, i)] = part.slice(i + 1);
+  }
+  return out;
+}
+
+let regCache: { t: number; markets: MarketRecord[]; resolutions: Map<string, ResolutionRecord> } | null = null;
+
+export async function registry(force = false): Promise<{ markets: MarketRecord[]; resolutions: Map<string, ResolutionRecord> }> {
+  if (!force && regCache && Date.now() - regCache.t < 15_000) return regCache;
+  const sigs = await devnet().getSignaturesForAddress(publisher().publicKey, { limit: 1000 }, "confirmed");
+  const markets: MarketRecord[] = [];
+  const resolutions = new Map<string, ResolutionRecord>();
+  for (const s of sigs) {
+    if (s.err || !s.memo) continue;
+    const memo = s.memo.replace(/^\[\d+\]\s*/, "");
+    if (memo.startsWith("tenmon:market:v1 ")) {
+      const m = kv(memo);
+      if (!m.pda || !m.pool) continue;
+      markets.push({
+        id: Number(m.id), pda: m.pda, pool: m.pool, strike: m.strike ?? "0", sym: m.sym ?? "?", end: Number(m.end),
+        dep: Number(m.dep), cost: m.cost ?? "0", safe: m.safe ?? "0", targetBps: Number(m.target_bps ?? 0), hash: m.hash ?? "",
+        createdSig: s.signature, createdAt: s.blockTime ?? null,
+      });
+    } else if (memo.startsWith("tenmon:resolve:v1 ")) {
+      const m = kv(memo);
+      if (m.pda && !resolutions.has(m.pda)) {
+        resolutions.set(m.pda, { pda: m.pda, median: m.median ?? "", strike: m.strike ?? "", outcome: m.outcome === "yes" ? "yes" : "no", n: Number(m.n ?? 0), samplesHash: m.samples ?? "", sig: s.signature });
+      }
+    }
+  }
+  regCache = { t: Date.now(), markets, resolutions };
+  return regCache;
+}
+
+// ── market state ──
+
+export interface MarketView extends MarketRecord {
+  name: string;
+  yesPrice: number | null; // probability 0..1
+  resolved: boolean;
+  winner: "yes" | "no" | null;
+  vaultTusd: number | null;
+  secondsLeft: number;
+  yesMint: string;
+  noMint: string;
+  resolution: ResolutionRecord | null;
+}
+
+/** The on-chain market name is a fixed byte array (UTF-8, zero-padded), not a string. */
+function decodeName(raw: unknown): string {
+  if (typeof raw === "string") return raw;
+  try {
+    return Buffer.from(raw as number[]).toString("utf8").replace(/\u0000+$/, "").trim();
+  } catch {
+    return "";
+  }
+}
+
+function stateOf(acc: Awaited<ReturnType<PmAmmClient["fetchMarket"]>>, now: number) {
+  if (!acc) return null;
+  const endTs = Number(acc.endTs.toString());
+  const lZero = i80f48ToNumber(acc.lZero);
+  const lEff = lZero * Math.sqrt(Math.max(endTs - now, 1));
+  const lLast = lZero * Math.sqrt(Math.max(endTs - Number(acc.lastAccrualTs.toString()), 1));
+  const scale = lLast > 0 ? lEff / lLast : 0;
+  // Reserves are I80F48 fixed-point like lZero (raw bits ≈ value × 2^48); decode them, in raw 6-dp units.
+  const x = i80f48ToNumber(acc.reserveYes) * scale;
+  const y = i80f48ToNumber(acc.reserveNo) * scale;
+  const price = x + y > 0 && lEff > 0 ? priceFromReserves(x, y, lEff) : null;
+  const winner: "yes" | "no" | null = acc.resolved ? (Number(acc.winningSide) === 1 ? "yes" : Number(acc.winningSide) === 2 ? "no" : null) : null;
+  return { endTs, lEff, x, y, price, winner, resolved: Boolean(acc.resolved), yesMint: acc.yesMint.toBase58(), noMint: acc.noMint.toBase58(), name: decodeName(acc.name) };
+}
+
+export async function marketViews(records: MarketRecord[], resolutions: Map<string, ResolutionRecord>): Promise<MarketView[]> {
+  if (records.length === 0) return [];
+  const c = pm();
+  const conn = devnet();
+  const now = Math.floor(Date.now() / 1000);
+  const accs = await Promise.all(records.map((r) => c.fetchMarket(new PublicKey(r.pda)).catch(() => null)));
+  const vaults = await conn.getMultipleParsedAccounts(records.map((r) => c.marketVault(new PublicKey(r.pda)))).catch(() => null);
+  return records.map((r, i) => {
+    const s = stateOf(accs[i] ?? null, now);
+    const vInfo = vaults?.value[i];
+    const vAmt = vInfo && "parsed" in vInfo.data ? Number((vInfo.data.parsed as { info?: { tokenAmount?: { uiAmount?: number } } }).info?.tokenAmount?.uiAmount ?? NaN) : NaN;
+    return {
+      ...r,
+      name: s?.name ?? "",
+      yesPrice: s?.price ?? null,
+      resolved: s?.resolved ?? false,
+      winner: s?.winner ?? null,
+      vaultTusd: Number.isFinite(vAmt) ? vAmt : null,
+      secondsLeft: Math.max(0, (s?.endTs ?? r.end) - now),
+      yesMint: s?.yesMint ?? "",
+      noMint: s?.noMint ?? "",
+      resolution: resolutions.get(r.pda) ?? null,
+    };
+  });
+}
+
+export async function getMarket(pda: string): Promise<MarketView | null> {
+  const reg = await registry();
+  const rec = reg.markets.find((m) => m.pda === pda);
+  if (!rec) return null;
+  return (await marketViews([rec], reg.resolutions))[0] ?? null;
+}
+
+// ── create (gated) ──
+
+export class MarketRefused extends Error {
+  details: Record<string, string>;
+  constructor(message: string, details: Record<string, string>) {
+    super(message);
+    this.name = "MarketRefused";
+    this.details = details;
+  }
+}
+
+function clockUtc(ts: number): string {
+  const d = new Date(ts * 1000);
+  return `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")} UTC`;
+}
+
+function fmtStrike(x: number): string {
+  if (x >= 1) return x.toFixed(4);
+  return x.toPrecision(4);
+}
+
+export async function createGatedMarket(p: { pool: string; strikeMult: number; durationSecs: number }): Promise<MarketRecord & { name: string }> {
+  // pm-AMM requires end_ts ≥ now + 300 s on-chain; 360 s leaves room for clock skew (300 s failed with InvalidDuration).
+  if (!(p.durationSecs >= 360 && p.durationSecs <= 24 * 3600)) throw new RangeError("Duration must be 6 minutes to 24 hours.");
+  if (!(p.strikeMult > 0.5 && p.strikeMult < 2 && p.strikeMult !== 1)) throw new RangeError("Strike must be within ±50% of the current price.");
+
+  // 1. The coin's current price (one read of the pool), then the gate under TenMon's resolver profile.
+  const pre = await buildGateReport({ pool: p.pool, profile: "RESOLVER_MEDIAN", stake: { kind: "perps", positionLimitUsd: "1" } }, deps());
+  const pp = pre.report.input.pool;
+  if (coinIsQuote(pp.baseMint, pp.quoteMint)) throw new RangeError("v1 markets support coin/SOL pools where the coin is the pool's base.");
+  const spot = pp.quoteReserve.value.div(pp.baseReserve.value).times(pp.quoteUsd.value);
+  const strike = new D(fmtStrike(spot.times(p.strikeMult).toNumber()));
+  const gate = await buildGateReport({ pool: p.pool, profile: "RESOLVER_MEDIAN", stake: { kind: "pm", vaultUsd: "1", strikeUsd: strike.toFixed() } }, deps());
+  const pt = gate.report.perTarget[0]!;
+  const cost = pt.range.headline.costUsd!;
+  const safe = gate.report.overall.maxSafeUsd; // cost / S for a pm market
+  const deposit = Math.min(MAX_DEPOSIT, Math.floor(safe.toNumber()));
+  const sym = (gate.cgPool?.name ?? "COIN").split(" / ")[0]!.replace(/[^\w$.-]/g, "").slice(0, 12) || "COIN";
+  if (deposit < MIN_DEPOSIT) {
+    throw new MarketRefused(`TenMon refuses: faking this resolution costs only $${cost.toFixed(2)}, so even a $${MIN_DEPOSIT} market would not be safe.`, {
+      cost: cost.toFixed(2), safe: safe.toFixed(2), targetBps: String(pt.range.targetMoveBps), sym,
+    });
+  }
+
+  // 2. Create the pm-AMM market with the capped deposit.
+  const endTs = Math.floor(Date.now() / 1000) + p.durationSecs;
+  let name = `Will ${sym} be above $${strike.toFixed()} at ${clockUtc(endTs)}?`;
+  while (Buffer.byteLength(name, "utf8") > 64) name = name.replace(/ at \d\d:\d\d UTC\?$/, "?");
+  const res = await pm().send.createMarket({ name, durationSecs: p.durationSecs, initialPriceBps: 5000, depositUsdc: deposit, collateralMint: TUSD_MINT });
+
+  // 3. Announce it on-chain (registry memo).
+  const rec: MarketRecord = {
+    id: res.marketId, pda: res.marketPda, pool: p.pool, strike: strike.toFixed(), sym, end: endTs, dep: deposit,
+    cost: cost.toFixed(2), safe: safe.toFixed(2), targetBps: pt.range.targetMoveBps, hash: gate.report.assumptionsHash.slice(0, 16),
+    createdSig: res.signature, createdAt: Math.floor(Date.now() / 1000),
+  };
+  const memo = `tenmon:market:v1 id=${rec.id} pda=${rec.pda} pool=${rec.pool} strike=${rec.strike} sym=${rec.sym} end=${rec.end} dep=${rec.dep} cost=${rec.cost} safe=${rec.safe} target_bps=${rec.targetBps} hash=${rec.hash}`;
+  await sendAsPublisher([memoIx(memo, publisher().publicKey)]);
+  regCache = null;
+  return { ...rec, name };
+}
+
+// ── burner wallet transactions (built here, signed in the browser, relayed here) ──
+
+async function serializeFor(owner: PublicKey, ixs: Ix[]): Promise<string> {
+  const conn = devnet();
+  const tx = new Transaction().add(...ixs);
+  tx.feePayer = owner;
+  tx.recentBlockhash = (await conn.getLatestBlockhash("confirmed")).blockhash;
+  return tx.serialize({ requireAllSignatures: false, verifySignatures: false }).toString("base64");
+}
+
+export async function buildTradeTx(ownerB58: string, pda: string, side: "yes" | "no", amountTusd: number): Promise<{ tx: string; quote: number }> {
+  if (!(amountTusd > 0 && amountTusd <= 1000)) throw new RangeError("Amount must be between 0 and 1000 tUSD.");
+  const owner = new PublicKey(ownerB58);
+  const market = new PublicKey(pda);
+  const c = pm();
+  const acc = await c.fetchMarket(market);
+  if (!acc) throw new RangeError("Market not found.");
+  if (acc.resolved) throw new RangeError("Market is resolved.");
+  const now = Math.floor(Date.now() / 1000);
+  if (Number(acc.endTs.toString()) <= now) throw new RangeError("Market has ended.");
+  const s = stateOf(acc, now)!;
+  const rawIn = Math.floor(amountTusd * 10 ** TUSD_DECIMALS);
+  const est = estimateSwapOutput(s.x, s.y, s.lEff, rawIn * (1 - SWAP_FEE), side);
+  const minOut = Math.max(1, Math.floor(est.output * 0.95));
+  const ixs: Ix[] = [
+    ComputeBudgetProgram.setComputeUnitLimit({ units: 1_400_000 }), // pm-AMM swap math used all of 345k CU
+    createAssociatedTokenAccountIdempotentInstruction(owner, getAssociatedTokenAddressSync(TUSD_MINT, owner), owner, TUSD_MINT),
+    createAssociatedTokenAccountIdempotentInstruction(owner, getAssociatedTokenAddressSync(acc.yesMint, owner), owner, acc.yesMint),
+    createAssociatedTokenAccountIdempotentInstruction(owner, getAssociatedTokenAddressSync(acc.noMint, owner), owner, acc.noMint),
+    // The protocol DAO receives 50% of the swap fee in the market's collateral; with tUSD its token
+    // account may not exist yet (send.swap creates it the same way; error 3012 without it).
+    createAssociatedTokenAccountIdempotentInstruction(owner, getAssociatedTokenAddressSync(acc.collateralMint, PROTOCOL_DAO, true), PROTOCOL_DAO, acc.collateralMint),
+    await c.ix.swap({ signer: owner, market, direction: side === "yes" ? "usdcToYes" : "usdcToNo", amountIn: new BN(rawIn), minOutput: new BN(minOut), creatorAuthority: acc.authority, collateralMint: acc.collateralMint }),
+  ];
+  return { tx: await serializeFor(owner, ixs), quote: fromRaw(est.output, TUSD_DECIMALS) };
+}
+
+export async function buildClaimTx(ownerB58: string, pda: string): Promise<{ tx: string }> {
+  const owner = new PublicKey(ownerB58);
+  const market = new PublicKey(pda);
+  const c = pm();
+  const acc = await c.fetchMarket(market);
+  if (!acc?.resolved) throw new RangeError("Market is not resolved yet.");
+  const ixs: Ix[] = [
+    ComputeBudgetProgram.setComputeUnitLimit({ units: 1_000_000 }),
+    createAssociatedTokenAccountIdempotentInstruction(owner, getAssociatedTokenAddressSync(TUSD_MINT, owner), owner, TUSD_MINT),
+    await c.ix.claimWinnings({ signer: owner, market, collateralMint: acc.collateralMint }),
+  ];
+  return { tx: await serializeFor(owner, ixs) };
+}
+
+export async function relaySigned(b64: string): Promise<string> {
+  const conn = devnet();
+  const tx = Transaction.from(Buffer.from(b64, "base64"));
+  // Only relay transactions that touch pm-AMM or SPL setup, signed by their fee payer.
+  const allowed = new Set([PM_AMM_PROGRAM_ID.toBase58(), ComputeBudgetProgram.programId.toBase58(), "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL", "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"]);
+  if (!tx.instructions.every((i) => allowed.has(i.programId.toBase58()))) throw new RangeError("Transaction not allowed.");
+  if (!tx.feePayer || !tx.signatures.some((s) => s.publicKey.equals(tx.feePayer!) && s.signature)) throw new RangeError("Transaction is not signed by its fee payer.");
+  const sig = await conn.sendRawTransaction(tx.serialize(), { skipPreflight: false });
+  await conn.confirmTransaction(sig, "confirmed");
+  return sig;
+}
+
+// ── faucet: test dollars and a little devnet SOL for a burner ──
+
+const lastDrip = new Map<string, number>();
+export async function faucet(ownerB58: string, ip: string): Promise<{ signature: string; tusd: number; sol: number }> {
+  const owner = new PublicKey(ownerB58);
+  const now = Date.now();
+  for (const k of [ownerB58, `ip:${ip}`]) if (now - (lastDrip.get(k) ?? 0) < 10 * 60_000) throw new RangeError("One drip per 10 minutes, please.");
+  const conn = devnet();
+  const pub = publisher();
+  const bal = await conn.getBalance(owner);
+  const sol = bal < 5_000_000 ? 0.01 : 0;
+  const ata = getAssociatedTokenAddressSync(TUSD_MINT, owner);
+  const ixs: Ix[] = [
+    createAssociatedTokenAccountIdempotentInstruction(pub.publicKey, ata, owner, TUSD_MINT),
+    createMintToInstruction(TUSD_MINT, ata, pub.publicKey, 100 * 10 ** TUSD_DECIMALS),
+  ];
+  if (sol) ixs.push(SystemProgram.transfer({ fromPubkey: pub.publicKey, toPubkey: owner, lamports: Math.round(sol * 1e9) }));
+  const signature = await sendAsPublisher(ixs);
+  lastDrip.set(ownerB58, now);
+  lastDrip.set(`ip:${ip}`, now);
+  return { signature, tusd: 100, sol };
+}
+
+export async function balances(ownerB58: string): Promise<{ sol: number; tusd: number; yes: number; no: number }> {
+  return balancesFor(ownerB58, null);
+}
+
+export async function balancesFor(ownerB58: string, pda: string | null): Promise<{ sol: number; tusd: number; yes: number; no: number }> {
+  const conn = devnet();
+  const owner = new PublicKey(ownerB58);
+  const mints: PublicKey[] = [TUSD_MINT];
+  if (pda) {
+    const acc = await pm().fetchMarket(new PublicKey(pda));
+    if (acc) mints.push(acc.yesMint, acc.noMint);
+  }
+  const atas = mints.map((m) => getAssociatedTokenAddressSync(m, owner));
+  const [lamports, infos] = await Promise.all([conn.getBalance(owner), conn.getMultipleParsedAccounts(atas)]);
+  const ui = (i: number) => {
+    const v = infos.value[i];
+    return v && "parsed" in v.data ? Number((v.data.parsed as { info?: { tokenAmount?: { uiAmount?: number } } }).info?.tokenAmount?.uiAmount ?? 0) : 0;
+  };
+  return { sol: lamports / 1e9, tusd: ui(0), yes: pda ? ui(1) : 0, no: pda ? ui(2) : 0 };
+}
+
+// ── resolve with TenMon's median and publish the evidence ──
+
+export async function resolveMarket(pda: string): Promise<ResolutionRecord> {
+  const reg = await registry(true);
+  const rec = reg.markets.find((m) => m.pda === pda);
+  if (!rec) throw new RangeError("Not a TenMon market.");
+  const done = reg.resolutions.get(pda);
+  if (done) return done;
+  const c = pm();
+  const acc = await c.fetchMarket(new PublicKey(pda));
+  if (!acc) throw new RangeError("Market not found.");
+  const endTs = Number(acc.endTs.toString());
+  const now = Math.floor(Date.now() / 1000);
+  if (now < endTs + 45) throw new RangeError(`Resolution opens 45 s after the end (in ${endTs + 45 - now} s), so the last candle is final.`);
+
+  const series = await chartClient().ohlcv(rec.pool, "second", 15, 1000, endTs + 15);
+  const r = resolveFromCandles(series.candles.map((k) => ({ t: k.t, c: k.c })), endTs, new D(rec.strike));
+  const samplesHash = createHash("sha256").update(r.samples.map((s) => `${s.at}:${s.price.toFixed()}`).join(",")).digest("hex");
+
+  if (!acc.resolved) await c.send.resolveMarket(new PublicKey(pda), r.outcome);
+  const memo = `tenmon:resolve:v1 pda=${pda} outcome=${r.outcome} median=${r.median.toSignificantDigits(8).toFixed()} strike=${rec.strike} n=${r.samples.length} spacing=15 source=coingecko-15s samples=${samplesHash.slice(0, 32)}`;
+  const sig = await sendAsPublisher([memoIx(memo, publisher().publicKey)]);
+  regCache = null;
+  return { pda, median: r.median.toSignificantDigits(8).toFixed(), strike: rec.strike, outcome: r.outcome, n: r.samples.length, samplesHash, sig };
+}

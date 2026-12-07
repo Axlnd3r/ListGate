@@ -43,7 +43,7 @@ export interface CoinGeckoClient {
   /** Analyst-only pool screener (/onchain/pools/megafilter). Params are passed through as query. */
   megafilter(params: Record<string, string>): Promise<CgPool[]>;
   /** Pool candles in USD for the pool's base token, oldest first. Checked live 2026-12-07: second/minute/hour/day. */
-  ohlcv(pool: string, timeframe: "second" | "minute" | "hour" | "day", aggregate: number, limit: number): Promise<OhlcvSeries>;
+  ohlcv(pool: string, timeframe: "second" | "minute" | "hour" | "day", aggregate: number, limit: number, beforeTs?: number): Promise<OhlcvSeries>;
 }
 
 export interface Candle {
@@ -192,8 +192,9 @@ export function createCoinGeckoClient(opts: {
       if (!p) throw new CoinGeckoError(404, endpoint, `CoinGecko has no pool ${address}.`);
       return toPool(p, at, endpoint);
     },
-    async ohlcv(pool, timeframe, aggregate, limit) {
-      const q = `aggregate=${aggregate}&limit=${Math.min(1000, Math.max(1, limit))}&currency=usd&token=base`;
+    async ohlcv(pool, timeframe, aggregate, limit, beforeTs) {
+      const before = beforeTs && Number.isInteger(beforeTs) ? `&before_timestamp=${beforeTs}` : "";
+      const q = `aggregate=${aggregate}&limit=${Math.min(1000, Math.max(1, limit))}&currency=usd&token=base${before}`;
       const { body, at, endpoint } = await get(`/networks/solana/pools/${encodeURIComponent(pool)}/ohlcv/${timeframe}?${q}`);
       const list = (body as { data?: { attributes?: { ohlcv_list?: number[][] } } }).data?.attributes?.ohlcv_list ?? [];
       const candles = list

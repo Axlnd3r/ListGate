@@ -92,9 +92,13 @@ export function keeperMedian(): OracleProfile {
   return medianProfile("KEEPER_MEDIAN", 26, new D(7), "manual", "approx", KEEPER_NOTE);
 }
 
-/** Our own pm-AMM resolver design (BLUEPRINT §6, §9): 30 samples, 20 s apart. */
+/**
+ * TenMon's pm-AMM resolver (TenMon Markets, DECISIONS 2026-12-07): the coin's last traded price at
+ * 30 sample times 15 s apart before the market's end (CoinGecko 15-second candles), median of the 30.
+ * An attacker must hold 16 samples, so about 225 s. (The PLAN's first design used 20 s spacing.)
+ */
 export function resolverMedian(): OracleProfile {
-  return medianProfile("RESOLVER_MEDIAN", 30, new D(20), "manual", "exact");
+  return medianProfile("RESOLVER_MEDIAN", 30, new D(15), "manual", "exact");
 }
 
 /** Spot move needed for a target oracle move. Equal for the three median/spot profiles. */

@@ -6,3 +6,4 @@ export * from "./profiles";
 export * from "./scenarios";
 export * from "./types";
 export * from "./verdict";
+export * from "./resolver";
