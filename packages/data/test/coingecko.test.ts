@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { CoinGeckoError, createCoinGeckoClient } from "../src/coingecko/index";
+import { CoinGeckoError, createCoinGeckoClient, unescapeHtml } from "../src/coingecko/index";
 
 // Shape taken from a live Analyst response on 2026-12-07 (values shortened).
 const POOLS = {
@@ -91,5 +91,10 @@ describe("CoinGecko client", () => {
     expect(s.source).toBe("coingecko");
     const [url] = f.mock.calls[0] as unknown as [string];
     expect(url).toContain("/onchain/networks/solana/pools/P/ohlcv/minute?aggregate=1&limit=3&currency=usd&token=base");
+  });
+
+  it("unescapes HTML entities in names and symbols", () => {
+    expect(unescapeHtml("A&amp;M")).toBe("A&M");
+    expect(unescapeHtml("&quot;X&quot; &lt;3 &#39;y&#39; &#65;")).toBe(`"X" <3 'y' A`);
   });
 });

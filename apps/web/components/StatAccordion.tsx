@@ -1,5 +1,5 @@
 "use client";
-// Codex-style accordion: one item open at a time, a citrine progress bar fills, then the next item opens.
+// Codex-style accordion: one item open at a time, a red progress bar fills, then the next item opens.
 import { useEffect, useState } from "react";
 
 export interface Stat {

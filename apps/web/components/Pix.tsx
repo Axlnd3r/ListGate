@@ -9,7 +9,7 @@ export function Pix() {
   );
 }
 
-/** The citrine primary button: a dark square with the pixel arrow, then the label. */
+/** The accent (red) primary button: a dark square with the pixel arrow, then the label. */
 export function CitrineButton({ href, children, type }: { href?: string; children: React.ReactNode; type?: "submit" }) {
   const inner = (
     <>
