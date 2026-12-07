@@ -30,9 +30,7 @@ export function SourcedNumber({ s, f = "plain", text }: { s: Sourced<Decimal> | 
   return (
     <span data-source={s.source} data-at={when} data-exactness={s.exactness} title={title}>
       {shown}
-      <span className={`chip ${s.exactness}`}>
-        {s.source} · {s.exactness}
-      </span>
+      <span className={`chip ${s.exactness}`}>{s.exactness}</span>
     </span>
   );
 }

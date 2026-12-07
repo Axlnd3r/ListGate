@@ -1,37 +1,25 @@
-import { D, type CostRange, type Verdict } from "@tenmon/core";
+import type { ProfileKind } from "@tenmon/core";
 import { COINGECKO_ATTRIBUTION } from "@tenmon/data/coingecko";
-import { NotPumpSwapPoolError, PUMPSWAP_PROGRAM_ID } from "@tenmon/data/pumpswap";
-import { Computed, SourcedNumber, fmt } from "@/components/SourcedNumber";
+import { NotPumpSwapPoolError } from "@tenmon/data/pumpswap";
+import { PoolExplorer } from "@/components/PoolExplorer";
 import { PublishButton } from "@/components/PublishButton";
+import { SourcedNumber } from "@/components/SourcedNumber";
 import { deps, rpcProvider } from "@/lib/env";
-import { BadParamsError, GateSourceError, PROFILE_KINDS, buildGateReport, parseParams, type GateResult } from "@/lib/gate-service";
+import { tok, usd } from "@/lib/fmt";
+import { BadParamsError, GateSourceError, buildGateReport, parseParams, type GateResult } from "@/lib/gate-service";
+import { toSnapshot } from "@/lib/snapshot";
 
 export const dynamic = "force-dynamic";
 
-const PROFILE_LABEL: Record<string, string> = {
-  KEEPER_MEDIAN: "percolator keeper median (26 samples, 7 s apart)",
-  SPOT_AT_READ: "spot read in the same transaction (worst case)",
-  RESOLVER_MEDIAN: "TenMon pm-AMM resolver median (30 samples, 20 s apart)",
-};
-
-const SCENARIO_LABEL: Record<string, string> = {
-  A_ATOMIC_BUNDLE: "A · atomic bundle",
-  B_LEADER_WINDOW: "B · leader window",
-  C_TIMED: "C · timed pushes",
-  C_CONTINUOUS: "C · hold against arbitrage",
-};
-
-function pct(bps: number) {
-  return `${bps / 100}%`;
-}
-
-function sentence(v: Verdict, r: CostRange, stakeKind: string) {
-  const cost = r.headline.costUsd!;
-  const how = SCENARIO_LABEL[r.headline.scenario]!.split(" · ")[1];
-  const prize =
-    stakeKind === "pm" ? `the market's vault (${fmt(v.rewardUsd, "usd")})` : `${fmt(v.rewardUsd, "usd")} on your position size`;
-  if (v.ratio === null) return `Nothing is at stake, so nothing can be stolen: PASS.`;
-  return `Moving this oracle ${r.headline.direction === "up" ? "up" : "down"} ${pct(r.targetMoveBps)} costs about ${fmt(cost, "usd")} (cheapest path: ${how}). That move wins ${prize}. Cost is ${v.ratio.toSignificantDigits(3).toFixed()}× the prize; the bar is ${v.safetyFactor.toFixed()}×.`;
+function Fail({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <main className="wrap" style={{ paddingTop: 40 }}>
+      <div className="err">
+        <h2 style={{ color: "var(--fail)" }}>{title}</h2>
+        {children}
+      </div>
+    </main>
+  );
 }
 
 export default async function PoolPage({
@@ -43,259 +31,132 @@ export default async function PoolPage({
 }) {
   const { address } = await params;
   const sp = await searchParams;
-  const q = new URLSearchParams();
-  q.set("pool", address);
-  for (const k of ["profile", "size", "stake", "vault", "strike"]) if (sp[k]) q.set(k, sp[k]!);
+  const q = new URLSearchParams({ pool: address });
+  if (sp.profile) q.set("profile", sp.profile);
+  if (sp.size) q.set("size", sp.size);
 
   let r: GateResult;
-  let profile: string;
-  let size: string;
+  let profile: ProfileKind;
+  let size = 1000;
   try {
     const p = parseParams(q);
     profile = p.profile;
-    size = p.stake.kind === "perps" ? p.stake.positionLimitUsd : p.stake.vaultUsd;
+    if (p.stake.kind === "perps") size = Number(p.stake.positionLimitUsd) || 1000;
     r = await buildGateReport(p, deps());
   } catch (e) {
-    if (e instanceof NotPumpSwapPoolError) {
+    if (e instanceof NotPumpSwapPoolError)
       return (
-        <div className="card">
-          <h1>Not supported in v1</h1>
+        <Fail title="Not a PumpSwap pool">
           <p>{e.message}</p>
-          <p className="muted">TenMon v1 prices PumpSwap pools only. No numbers are shown.</p>
-        </div>
+          <p>TenMon v1 prices PumpSwap pools only, so no numbers are shown. Paste the token mint to see its pools.</p>
+        </Fail>
       );
-    }
-    if (e instanceof GateSourceError) {
+    if (e instanceof GateSourceError)
       return (
-        <div className="card error">
-          <h1>Data source failed: {e.source === "rpc" ? "Solana RPC" : "CoinGecko"}</h1>
+        <Fail title={`Data source failed: ${e.source === "rpc" ? "Solana RPC" : "CoinGecko"}`}>
           <p>{e.detail}</p>
           <p>No numbers are shown: TenMon never falls back to stale or made-up data.</p>
-        </div>
+        </Fail>
       );
-    }
-    if (e instanceof BadParamsError) return <p className="card error">{e.message}</p>;
+    if (e instanceof BadParamsError) return <Fail title="Bad request"><p>{e.message}</p></Fail>;
     throw e;
   }
 
   const { report, crossCheck, details, cgPool } = r;
   const pool = report.input.pool;
-  const o = report.overall;
-  const worst = report.perTarget.find((p) => p.verdict === o || p.verdict.targetMoveBps === o.targetMoveBps)!;
-  const at = pool.baseReserve.at;
-  const stakeKind = report.input.stake.kind;
-  const priceUsd = pool.quoteReserve.value.div(pool.baseReserve.value).times(pool.quoteUsd.value);
+  const symbol = cgPool?.name?.split(" / ")[0] ?? "Token";
 
   return (
-    <>
-      <p className="small muted">
-        PumpSwap pool · read at slot {pool.slot} via {rpcProvider()} ·{" "}
-        <a href={`https://explorer.solana.com/address/${address}`}>mainnet explorer</a>
-      </p>
-      <h1>{cgPool?.name ?? "PumpSwap pool"}</h1>
-      <p className="mono muted">{address}</p>
-
-      <form className="card inline" method="get">
-        <label>
-          Oracle that reads this pool
-          <select name="profile" defaultValue={profile}>
-            {PROFILE_KINDS.map((k) => (
-              <option key={k} value={k}>
-                {PROFILE_LABEL[k]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Largest position on this market (USD)
-          <input name="size" defaultValue={size} inputMode="decimal" style={{ width: 140 }} />
-        </label>
-        <button type="submit">Recompute</button>
-      </form>
-
-      <h2>Verdict</h2>
-      <div className="card verdict">
+    <main className="wrap">
+      <div className="poolhead">
+        <span className="ph" />
         <div>
-          <span className={`v big ${o.verdict}`}>{o.verdict}</span>{" "}
-          <span className="muted">
-            for a {fmt(new D(size), "usd")} position · oracle: {PROFILE_LABEL[profile]}
-          </span>
-        </div>
-        <div className="sentence">{sentence(o, worst.range, stakeKind)}</div>
-        <div>
-          Largest safe position: <b><Computed v={o.maxSafeUsd} f="usd" exactness={report.exactness} at={at} /></b>{" "}
-          <span className="muted small">(the size at which every target move still costs ≥ {o.safetyFactor.toFixed()}× its prize)</span>
-        </div>
-        <div className="small muted">
-          Overall exactness: <span className={`chip ${report.exactness}`}>{report.exactness}</span> — the weakest label among the
-          inputs below. Safety factor S = {o.safetyFactor.toFixed()} is a policy choice, not a prediction.
-        </div>
-      </div>
-
-      <h2>Per target move</h2>
-      <div className="card tablewrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Oracle move</th>
-              <th>Cheapest attack</th>
-              <th className="num">Attack cost</th>
-              <th className="num">Prize</th>
-              <th className="num">Cost ÷ prize</th>
-              <th>Verdict</th>
-              <th className="num">Max safe size</th>
-            </tr>
-          </thead>
-          <tbody>
-            {report.perTarget.map(({ range, verdict }) => (
-              <tr key={range.targetMoveBps}>
-                <td>{pct(range.targetMoveBps)}</td>
-                <td>
-                  {SCENARIO_LABEL[range.headline.scenario]} ({range.headline.direction})
-                </td>
-                <td className="num"><Computed v={range.headline.costUsd!} f="usd" exactness={range.exactness} at={at} /></td>
-                <td className="num"><Computed v={verdict.rewardUsd} f="usd" exactness="exact" at={at} /></td>
-                <td className="num">{verdict.ratio ? verdict.ratio.toSignificantDigits(3).toFixed() : "∞"}</td>
-                <td><span className={`v ${verdict.verdict}`}>{verdict.verdict}</span></td>
-                <td className="num"><Computed v={verdict.maxSafeUsd} f="usd" exactness={range.exactness} at={at} /></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      <h2>Every attack path</h2>
-      {report.perTarget.map(({ range }) => (
-        <details key={range.targetMoveBps} className="card" style={{ marginBottom: 10 }} open={range.targetMoveBps === o.targetMoveBps}>
-          <summary>
-            {pct(range.targetMoveBps)} move · 8 paths · range {fmt(range.headline.costUsd!, "usd")} – {fmt(range.upper.costUsd!, "usd")} ·
-            capital needed {fmt(range.capitalUsd, "usd")}
-          </summary>
-          <div className="tablewrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Path</th>
-                  <th>Dir</th>
-                  <th className="num">Cost</th>
-                  <th className="num">Pushes</th>
-                  <th>Why</th>
-                </tr>
-              </thead>
-              <tbody>
-                {range.scenarios.map((s) => (
-                  <tr key={s.scenario + s.direction} className={s.applicable ? "" : "na"}>
-                    <td>{SCENARIO_LABEL[s.scenario]}</td>
-                    <td>{s.direction}</td>
-                    <td className="num">{s.costUsd ? <Computed v={s.costUsd} f="usd" exactness={range.exactness} at={at} /> : "n/a"}</td>
-                    <td className="num">{s.pushes ?? ""}</td>
-                    <td className="small">{s.reason}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <h1>{cgPool?.name ?? "PumpSwap pool"}</h1>
+          <div className="xs muted mono">
+            {address} ·{" "}
+            <a href={`https://explorer.solana.com/address/${address}`} target="_blank" rel="noreferrer">
+              explorer
+            </a>
           </div>
-        </details>
-      ))}
-
-      <h2>Capital needed to move the pool</h2>
-      <div className="card tablewrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Move</th>
-              <th>Direction</th>
-              <th className="num">Amount in</th>
-              <th className="num">Capital (USD)</th>
-            </tr>
-          </thead>
-          <tbody>
-            {report.pushTable.map((pc) => (
-              <tr key={pc.direction + pc.moveBps}>
-                <td>{pct(pc.moveBps)}</td>
-                <td>{pc.direction === "up" ? "up (buy)" : "down (sell)"}</td>
-                <td className="num">
-                  {fmt(pc.amountIn, "token")} {pc.amountInToken}
-                </td>
-                <td className="num"><Computed v={pc.capitalUsd} f="usd" exactness={pc.exactness} at={at} /></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <p className="small muted">Capital is borrowed or flash-loaned and mostly returned; it is not the cost. The cost is what is lost to fees and arbitrage.</p>
+        </div>
+        <span className="live" style={{ marginLeft: "auto" }}>
+          <i /> read at slot {pool.slot.toLocaleString("en-US")} · {rpcProvider()}
+        </span>
       </div>
 
-      <h2>Inputs and assumptions</h2>
-      <div className="grid2">
-        <div className="card">
-          <h3>Pool (one slot)</h3>
-          <table>
-            <tbody>
-              <tr><td>Base reserve</td><td className="num"><SourcedNumber s={pool.baseReserve} f="token" /></td></tr>
-              <tr><td>Quote reserve (vault + virtual)</td><td className="num"><SourcedNumber s={pool.quoteReserve} f="token" /></td></tr>
-              <tr><td>Quote token price</td><td className="num"><SourcedNumber s={pool.quoteUsd} f="usd" /></td></tr>
-              <tr>
-                <td>Fee (all in quote)</td>
-                <td className="num">
-                  <span data-source={pool.fee.source} data-at={`slot ${pool.fee.slot}`} data-exactness={pool.fee.exactness} title={pool.fee.note}>
-                    LP {pool.fee.value.lpBps} + other {pool.fee.value.otherBps} bps
-                    <span className={`chip ${pool.fee.exactness}`}>{pool.fee.source} · {pool.fee.exactness}</span>
-                  </span>
-                </td>
-              </tr>
-              <tr><td>Fee rule</td><td className="num small">{details.feeSelection.branch}{details.feeSelection.canonical ? " (canonical pool)" : ""}</td></tr>
-              <tr><td>Virtual quote reserve (raw)</td><td className="num mono">{details.raw.virtualQuoteReserves}</td></tr>
-            </tbody>
-          </table>
-        </div>
-        <div className="card">
-          <h3>Oracle and policy</h3>
-          <table>
-            <tbody>
-              <tr><td>Samples in window</td><td className="num"><SourcedNumber s={report.input.profile.samplesTotal} text={String(report.input.profile.samplesTotal.value)} /></td></tr>
-              <tr><td>Samples attacker must win</td><td className="num"><SourcedNumber s={report.input.profile.samplesNeeded} text={String(report.input.profile.samplesNeeded.value)} /></td></tr>
-              <tr><td>Fake price must hold</td><td className="num"><SourcedNumber s={report.input.profile.holdSec} f="sec" /></td></tr>
-              <tr><td>Arbitrage closes the gap in</td><td className="num"><SourcedNumber s={report.input.arbCloseSec} f="sec" /></td></tr>
-              <tr><td>Bundle tip</td><td className="num"><SourcedNumber s={report.input.bundleTipUsd} f="usd" /></td></tr>
-              <tr><td>Safety factor S</td><td className="num"><SourcedNumber s={report.input.safetyFactor} /></td></tr>
-            </tbody>
-          </table>
-          {report.input.profile.samplesTotal.note ? <p className="small muted">{report.input.profile.samplesTotal.note}</p> : null}
-        </div>
-      </div>
+      <PoolExplorer snap={toSnapshot(pool)} initialProfile={profile} initialSize={size} />
 
-      <h2>Sources and cross-check</h2>
-      <div className="card small">
-        <p>
-          Pool, vaults, mints, PumpSwap GlobalConfig and Pump Fees FeeConfig: one <span className="mono">getMultipleAccounts</span> at
-          slot {pool.slot} via {rpcProvider()} (mainnet, read-only). Layout and fee rules: TenMon verify note V-01 (pump-public-docs
-          @e244b35, pump-swap-sdk 2.2.0).
-        </p>
-        <p>
-          Quote token USD price{cgPool ? " and pool name" : ""}: <a href={COINGECKO_ATTRIBUTION.url}>{COINGECKO_ATTRIBUTION.text}</a>{" "}
-          (on-chain simple token price{cgPool ? " and pool" : ""} endpoints).
-        </p>
-        {crossCheck ? (
+      <section>
+        <div className="grid3">
+          <div className="card">
+            <h3>Publish this verdict on-chain</h3>
+            <PublishButton query={q.toString()} />
+          </div>
+          <div className="card">
+            <h3>Pool at slot {pool.slot.toLocaleString("en-US")}</h3>
+            <div className="kv"><span className="muted">{symbol} reserve</span><span><SourcedNumber s={pool.baseReserve} f="token" text={tok(pool.baseReserve.value)} /></span></div>
+            <div className="kv"><span className="muted">Quote reserve</span><span><SourcedNumber s={pool.quoteReserve} f="token" text={tok(pool.quoteReserve.value)} /></span></div>
+            <div className="kv"><span className="muted">Quote price</span><span><SourcedNumber s={pool.quoteUsd} f="usd" text={usd(pool.quoteUsd.value)} /></span></div>
+            <div className="kv">
+              <span className="muted">Fee (in quote)</span>
+              <span data-source={pool.fee.source} data-at={`slot ${pool.fee.slot}`} data-exactness={pool.fee.exactness} title={pool.fee.note}>
+                {pool.fee.value.lpBps + pool.fee.value.otherBps} bps<span className={`chip ${pool.fee.exactness}`}>{pool.fee.exactness}</span>
+              </span>
+            </div>
+            <div className="kv"><span className="muted">Fee rule</span><span className="xs">{details.feeSelection.branch}{details.feeSelection.canonical ? " · canonical" : ""}</span></div>
+          </div>
+          <div className="card">
+            <h3>Cross-check</h3>
+            {crossCheck ? (
+              <>
+                <div className="kv"><span className="muted">Price from reserves</span><span><SourcedNumber s={crossCheck.rpcPriceUsd} f="usd" text={usd(crossCheck.rpcPriceUsd.value)} /></span></div>
+                <div className="kv"><span className="muted">CoinGecko price</span><span><SourcedNumber s={crossCheck.cgPriceUsd} f="usd" text={usd(crossCheck.cgPriceUsd.value)} /></span></div>
+                <div className="kv"><span className="muted">Gap</span><span>{crossCheck.deviationBps} bps</span></div>
+                <p className="xs muted" style={{ marginTop: 8 }}>Shown only; never changes the verdict.</p>
+              </>
+            ) : (
+              <p className="small">CoinGecko has no matching pool entry.</p>
+            )}
+            <p className="xs muted" style={{ marginTop: 8 }}>
+              <a href={COINGECKO_ATTRIBUTION.url}>{COINGECKO_ATTRIBUTION.text}</a>
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <details className="math">
+        <summary>Show the math, every assumption and every source</summary>
+        <div className="small fg2" style={{ marginTop: 12 }}>
           <p>
-            Cross-check, token price: from reserves <SourcedNumber s={crossCheck.rpcPriceUsd} f="usd" /> vs CoinGecko{" "}
-            <SourcedNumber s={crossCheck.cgPriceUsd} f="usd" /> → {crossCheck.deviationBps} bps apart. Shown only; it never
-            changes the verdict.
+            <b>Model.</b> PumpSwap is constant product (x·y = k) with all fees charged in the quote token. For a target move,
+            TenMon solves the exact trade size in closed form and costs four paths: <b>A</b> atomic bundle (push, read, unwind
+            in one transaction; only if the oracle reads spot inside it), <b>B</b> leader window (all needed samples inside one
+            leader&apos;s 1.6 s), <b>C-timed</b> (push at each sample the attacker must win; arbitrage takes the loss
+            Y·(s−1)²/s between), <b>C-hold</b> (keep the price off for the whole window, re-pushing each time arbitrage closes the
+            gap). The headline is the cheapest applicable path.
           </p>
-        ) : (
-          <p className="muted">Cross-check unavailable (CoinGecko has no matching pool entry). Price from reserves: {fmt(priceUsd, "usd")}.</p>
-        )}
-        <p>
-          Assumptions hash (sha256 of the canonical inputs): <span className="mono">{report.assumptionsHash}</span>
-        </p>
-      </div>
-
-      <h2>Publish</h2>
-      <PublishButton query={q.toString()} />
-
-      <p className="small muted" style={{ marginTop: 24 }}>
-        Program check: pool owner is PumpSwap <span className="mono">{PUMPSWAP_PROGRAM_ID}</span>. JSON of this report:{" "}
-        <a href={`/api/gate?${q.toString()}`}>/api/gate</a>
-      </p>
-    </>
+          <p>
+            <b>Verdict.</b> Prize = position × move. Ratio = cost ÷ prize. PASS ≥ 3, WARN 1–3, FAIL &lt; 1. Max safe size = the
+            position at which every move (5, 10, 25%) still costs ≥ 3× its prize.
+          </p>
+          <p>
+            <b>Labels.</b> Arbitrage closes a gap in one slot (0.4 s, <i>assumed</i>), bundle tip $0 (<i>assumed</i>, lower bound).
+            Keeper values come from percolator-oracle-keeper @3537cf0 (180 s window, 7 s cycle; deployed env <i>not verified</i>);
+            its circuit breaker is not modelled, so the cost shown is a lower bound. Overall exactness of this report:{" "}
+            <span className={`chip ${report.exactness}`}>{report.exactness}</span>.
+          </p>
+          <p>
+            <b>Sources.</b> Pool, vaults, both mints, PumpSwap GlobalConfig and Pump Fees FeeConfig in one getMultipleAccounts at
+            slot {pool.slot} ({rpcProvider()}, mainnet, read-only). Virtual quote reserve (signed): {details.raw.virtualQuoteReserves}.
+            Quote USD price{cgPool ? ", pool name and cross-check" : ""}: CoinGecko on-chain API.
+          </p>
+          <p>
+            <b>Assumptions hash</b> (sha256 of the canonical inputs, keeper profile, $
+            {size.toLocaleString("en-US")}): <span className="mono">{report.assumptionsHash}</span> ·{" "}
+            <a href={`/api/gate?${q.toString()}`}>JSON</a>
+          </p>
+        </div>
+      </details>
+    </main>
   );
 }

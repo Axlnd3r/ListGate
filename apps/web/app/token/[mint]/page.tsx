@@ -13,7 +13,7 @@ export default async function TokenPage({ params }: { params: Promise<{ mint: st
   try {
     key = new PublicKey(mint);
   } catch {
-    return <p className="card error">That is not a Solana address.</p>;
+    return <main className="wrap" style={{ paddingTop: 40 }}><div className="err">That is not a Solana address.</div></main>;
   }
   const d = deps();
 
@@ -22,7 +22,7 @@ export default async function TokenPage({ params }: { params: Promise<{ mint: st
   try {
     owner = (await d.conn.getAccountInfo(key, "confirmed"))?.owner.toBase58() ?? null;
   } catch {
-    return <p className="card error">The RPC failed while reading {mint}. No numbers are shown. Try again.</p>;
+    return <main className="wrap" style={{ paddingTop: 40 }}><div className="err">The RPC failed while reading {mint}. No numbers are shown. Try again.</div></main>;
   }
   if (owner === PUMPSWAP_PROGRAM_ID) redirect(`/pool/${mint}`);
 
@@ -30,18 +30,19 @@ export default async function TokenPage({ params }: { params: Promise<{ mint: st
   try {
     pools = await d.cg.tokenPools(mint);
   } catch (e) {
-    return <p className="card error">CoinGecko failed: {(e as Error).message}. No numbers are shown.</p>;
+    return <main className="wrap" style={{ paddingTop: 40 }}><div className="err">CoinGecko failed: {(e as Error).message}. No numbers are shown.</div></main>;
   }
   const supported = pools.filter((p) => p.dex === "pumpswap");
 
   return (
-    <>
-      <h1>Pools for this token</h1>
-      <p className="mono muted">{mint}</p>
+    <main className="wrap" style={{ paddingTop: 30 }}>
+      <div className="eyebrow">Token</div>
+      <h1 style={{ margin: "6px 0 4px" }}>{pools[0]?.name.split(" / ")[0] ?? "Pools for this token"}</h1>
+      <p className="mono xs muted">{mint}</p>
       {pools.length === 0 ? (
-        <p className="card">CoinGecko lists no Solana pools for this address.</p>
+        <div className="card">CoinGecko lists no Solana pools for this address.</div>
       ) : (
-        <div className="tablewrap card">
+        <div className="board" style={{ marginTop: 18 }}>
           <table>
             <thead>
               <tr>
@@ -64,7 +65,7 @@ export default async function TokenPage({ params }: { params: Promise<{ mint: st
                     <>
                       <td className="num"><SourcedNumber s={p.reserveUsd} f="usd" /></td>
                       <td className="num"><SourcedNumber s={p.volume24hUsd} f="usd" /></td>
-                      <td><a href={`/pool/${p.address}`}>Check this pool →</a></td>
+                      <td><a className="btn" style={{ padding: "6px 12px", fontSize: 13 }} href={`/pool/${p.address}`}>Price the attack →</a></td>
                     </>
                   ) : (
                     <>
@@ -77,14 +78,14 @@ export default async function TokenPage({ params }: { params: Promise<{ mint: st
               ))}
             </tbody>
           </table>
-          <p className="small">
+          <p className="xs muted" style={{ padding: "0 14px" }}>
             Pool list: <a href={COINGECKO_ATTRIBUTION.url}>{COINGECKO_ATTRIBUTION.text}</a> (on-chain token pools endpoint).
           </p>
         </div>
       )}
       {pools.length > 0 && supported.length === 0 ? (
-        <p className="card">None of these pools is a PumpSwap pool. TenMon v1 prices PumpSwap only, so no cost is shown.</p>
+        <div className="card" style={{ marginTop: 12 }}>None of these pools is a PumpSwap pool. TenMon v1 prices PumpSwap only, so no cost is shown.</div>
       ) : null}
-    </>
+    </main>
   );
 }

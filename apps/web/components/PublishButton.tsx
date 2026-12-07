@@ -1,7 +1,8 @@
 "use client";
 import { useState } from "react";
 
-type Result = { signature: string; explorer: string; publisher: string; memo: string; hash: string; canonicalInput: string } | { error: string };
+type Ok = { signature: string; explorer: string; publisher: string; memo: string; hash: string; canonicalInput: string };
+type Result = Ok | { error: string };
 
 export function PublishButton({ query }: { query: string }) {
   const [busy, setBusy] = useState(false);
@@ -21,31 +22,31 @@ export function PublishButton({ query }: { query: string }) {
   }
 
   return (
-    <div className="card">
-      <p style={{ marginTop: 0 }}>
-        Write this verdict to <b>Solana devnet</b> as an SPL Memo. TenMon re-reads the pool, recomputes the report on the
-        server, and signs a memo holding the verdict and the assumptions hash. Anyone with the inputs file can check{" "}
-        <span className="mono">sha256(inputs) = hash</span>.
+    <div>
+      <p className="small fg2" style={{ marginTop: 0 }}>
+        TenMon re-reads the pool, recomputes on the server, and writes the verdict with the sha256 of its exact inputs to
+        Solana devnet (SPL Memo).
       </p>
-      <button onClick={publish} disabled={busy}>
-        {busy ? "Publishing…" : "Publish verdict to devnet"}
+      <button className="btn" onClick={publish} disabled={busy}>
+        {busy ? "Publishing…" : "Publish to devnet"}
       </button>
-      {res && "error" in res ? <p className="error card small">{res.error}</p> : null}
+      {res && "error" in res ? <p className="toast" style={{ color: "var(--fail)" }}>{res.error}</p> : null}
       {res && "signature" in res ? (
-        <div className="small" style={{ marginTop: 12 }}>
-          <p>
-            Published. Transaction: <a href={res.explorer}>{res.signature.slice(0, 16)}…</a> (devnet explorer)
+        <div className="toast">
+          <p style={{ margin: "0 0 6px" }}>
+            <span className="ok">✓ Published</span> ·{" "}
+            <a href={res.explorer} target="_blank" rel="noreferrer">
+              view tx {res.signature.slice(0, 8)}…
+            </a>
           </p>
-          <p className="mono">{res.memo}</p>
-          <p>
-            <a
-              download={`tenmon-inputs-${res.hash.slice(0, 12)}.json`}
-              href={`data:application/json;charset=utf-8,${encodeURIComponent(res.canonicalInput)}`}
-            >
-              Download the exact inputs (canonical JSON)
-            </a>{" "}
-            · check with <span className="mono">sha256sum</span>; it must equal the hash in the memo.
-          </p>
+          <p className="mono xs muted" style={{ margin: "0 0 6px", wordBreak: "break-all" }}>{res.memo}</p>
+          <a
+            className="xs"
+            download={`tenmon-inputs-${res.hash.slice(0, 12)}.json`}
+            href={`data:application/json;charset=utf-8,${encodeURIComponent(res.canonicalInput)}`}
+          >
+            Download inputs → sha256 must equal the hash
+          </a>
         </div>
       ) : null}
     </div>

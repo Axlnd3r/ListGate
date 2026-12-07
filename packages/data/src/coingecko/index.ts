@@ -28,12 +28,18 @@ export interface CgPool {
   priceUsd: Sourced<Decimal>; // base token price in USD
   quotePriceUsd: Sourced<Decimal>;
   endpoint: string;
+  baseSymbol?: string;
+  imageUrl?: string | null;
 }
 
 export interface CoinGeckoClient {
   tokenPools(mint: string): Promise<CgPool[]>;
   pool(address: string): Promise<CgPool>;
   tokenPriceUsd(mint: string): Promise<Sourced<Decimal>>;
+  /** Top pools of one DEX (e.g. "pumpswap"), sorted by 24 h volume; base token symbol and image included. */
+  dexPools(dexId: string, page?: number): Promise<CgPool[]>;
+  /** Analyst-only pool screener (/onchain/pools/megafilter). Params are passed through as query. */
+  megafilter(params: Record<string, string>): Promise<CgPool[]>;
 }
 
 export class CoinGeckoError extends Error {
@@ -124,6 +130,18 @@ export function createCoinGeckoClient(opts: {
     };
   }
 
+  function withTokens({ body, at, endpoint }: { body: unknown; at: string; endpoint: string }): CgPool[] {
+    const b = body as { data?: RawPool[]; included?: { id: string; attributes: { symbol?: string; image_url?: string | null } }[] };
+    const tokens = new Map((b.included ?? []).map((t) => [t.id, t.attributes]));
+    return (b.data ?? []).map((p) => {
+      const out = toPool(p, at, endpoint);
+      const t = tokens.get(p.relationships.base_token.data.id);
+      if (t?.symbol) out.baseSymbol = t.symbol;
+      out.imageUrl = t?.image_url && !t.image_url.includes("missing") ? t.image_url : null;
+      return out;
+    });
+  }
+
   return {
     async tokenPools(mint) {
       const { body, at, endpoint } = await get(`/networks/solana/tokens/${encodeURIComponent(mint)}/pools?include=dex`);
@@ -135,6 +153,15 @@ export function createCoinGeckoClient(opts: {
       const p = (body as { data?: RawPool }).data;
       if (!p) throw new CoinGeckoError(404, endpoint, `CoinGecko has no pool ${address}.`);
       return toPool(p, at, endpoint);
+    },
+    async megafilter(params) {
+      const q = new URLSearchParams({ ...params, include: "base_token" }).toString();
+      return withTokens(await get(`/pools/megafilter?${q}`));
+    },
+    async dexPools(dexId, page = 1) {
+      return withTokens(
+        await get(`/networks/solana/dexes/${encodeURIComponent(dexId)}/pools?sort=h24_volume_usd_desc&include=base_token&page=${page}`),
+      );
     },
     async tokenPriceUsd(mint) {
       const { body, at, endpoint } = await get(`/simple/networks/solana/token_price/${encodeURIComponent(mint)}`);

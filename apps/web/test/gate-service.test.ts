@@ -37,6 +37,12 @@ function fakeCg(opts: { priceFails?: boolean; cgPrice?: string } = {}): CoinGeck
     async tokenPools() {
       return [];
     },
+    async megafilter() {
+      return [];
+    },
+    async dexPools() {
+      return [];
+    },
     async tokenPriceUsd() {
       if (opts.priceFails) throw new CoinGeckoError(429, "/onchain/simple", "CoinGecko returned HTTP 429");
       return { value: new D("61.213483656"), source: "coingecko", at, exactness: "approx" };

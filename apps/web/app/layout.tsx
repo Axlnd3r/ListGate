@@ -3,30 +3,35 @@ import type { ReactNode } from "react";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "TenMon",
-  description: "What does it cost to fake this token's price? A listing gate for Solana perps and prediction markets.",
+  title: "TenMon — the cost to fake a price",
+  description:
+    "Live oracle-manipulation cost for Solana tokens. A listing gate for perps and prediction markets: PASS / WARN / FAIL and the largest safe market size, published on-chain.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
       <body>
-        <header className="site">
-          <div className="in">
-            <a className="brand" href="/">TenMon</a>
-            <span className="tag">What does it cost to fake this token&apos;s price?</span>
+        <header className="top">
+          <div className="wrap">
+            <a className="logo" href="/">
+              <span className="mark" /> TenMon
+            </a>
+            <nav>
+              <a href="/#board">Board</a>
+              <a href="/#api">API</a>
+              <a href="https://github.com/Axlnd3r/TenMon">GitHub</a>
+            </nav>
           </div>
         </header>
-        <main>{children}</main>
+        {children}
         <footer className="site">
-          <div className="in">
+          <div className="wrap">
+            <p>Research tool, not financial advice. Estimates with stated assumptions. Mainnet is read only; every write goes to devnet.</p>
             <p>
-              Research tool, not financial advice. Estimates with stated assumptions. Devnet only. Mainnet is read, never
-              written.
-            </p>
-            <p>
-              Prior art: Euler (oracle manipulation cost), Chaos Labs, Uniswap Labs (TWAP oracle research), Paradigm. Not
-              endorsed by Solana, CoinGecko, Helius, OrbitFlare, percolator or any protocol named here.
+              Mainnet reads via Helius (OrbitFlare as fallback). Market data:{" "}
+              <a href="https://www.coingecko.com/en/api">Data provided by CoinGecko</a>. Prior art: Euler, Chaos Labs, Uniswap
+              Labs, Paradigm. Not endorsed by any sponsor or protocol named here.
             </p>
           </div>
         </footer>
