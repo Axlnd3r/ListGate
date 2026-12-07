@@ -1,60 +1,79 @@
 # TenMon
 
-**Before a market lists a long-tail Solana token, TenMon shows what it costs to fake that token's price, compares it with the money the market puts at stake, and publishes the verdict on-chain.**
+**Every market trusts a price. TenMon tells you what it costs to fake it.**
 
-> Status: in development (started 2026-12-03) for the Solana Perps & Prediction Markets hackathon and the CoinGecko Long Tail hackathon (Trading & Financial Markets track). This README describes the planned product. Each section is updated as features ship. Devnet only. No token. Not financial advice.
+TenMon is a listing gate for Solana perps and prediction markets. Give it a token or a PumpSwap pool. It reads the pool from mainnet at one slot, prices every way to push the price an oracle sees, compares that cost with what a trader can win, and returns **PASS / WARN / FAIL** with the **largest market that is still safe to open**. A verdict can be written to Solana devnet with the hash of its exact inputs, so anyone can audit it later.
 
-## The problem
+> Built during the Solana Perps & Prediction Markets hackathon (Dec 2026). Mainnet is read only; every write goes to devnet. No token. Not financial advice.
 
-Perps, lending and prediction markets read a token's price from an oracle. For small tokens, that oracle often reads one thin DEX pool. If pushing that pool costs less than what an attacker can take from the market, the market gets drained.
+Live app: _added after deploy_ · Demo video: _added after recording_
 
-Example: Solend USDH, 2 Nov 2022. The oracle tracked a single Saber pool. An attacker spent 113k USDC to push USDH from about $1 to about $8.8, borrowed against the inflated collateral, and left $1.26M of bad debt. The pump itself reportedly cost the attacker about 600 USDC net.
+## Why this matters
 
-Permissionless perps launchers on Solana now price markets straight from DEX pools, with at most a static liquidity floor.
+Perps and prediction markets on long-tail tokens settle on a price read from a thin DEX pool. If moving that pool costs less than what an attacker wins from the market, the market gets drained. This has happened: Solend USDH (Nov 2022) read one Saber pool; a pump that reportedly cost the attacker about 600 USDC net left $1.26M of bad debt.
 
-## What TenMon does
+Permissionless launchers now open markets straight from DEX pools, usually with a static liquidity floor as the only gate. A floor is not a safety check: whether a pool is safe depends on **how the oracle samples it** and **how big the market is**. TenMon computes exactly that.
 
-1. Finds every pool of a token and the pool the market's oracle actually reads.
-2. Computes the capital needed to move that pool by ±5/10/25%: exact for constant-product pools, approximate (and labeled) for concentrated liquidity.
-3. Models how the oracle samples (spot, keeper median, TWAP, EMA) and prices three attack scenarios:
-   - A. atomic Jito bundle;
-   - B. leader window;
-   - C. open market against arbitrage.
+## What it shows (real run, 7 Dec 2026, slot 478,412,379)
 
-   The **cheapest** scenario is the headline number. A single number would hide a 100x–1000x spread.
-4. Reads the money at stake: perps vaults, lending borrow capacity, prediction-market pots.
-5. Gives a verdict (PASS / WARN / FAIL) and a **max safe market size**, with every assumption written down and hashed.
-6. Publishes the verdict to a Solana program that any other program can read to refuse an unsafe listing.
-7. Runs **gated prediction markets** on the pm-AMM (devnet). Their size is capped by the gate, and they resolve from a manipulation-resistant median.
+- A live board of 15 active long-tail PumpSwap pools ($3k–$300k liquidity). The cheapest one could be pushed +10% for about **$246** against a keeper-median oracle, and for about **$3.68** if the oracle read spot inside one transaction. On that pool a $1,000 market is **WARN**; the largest safe market is about **$471**.
+- The oracle design moves the cost by one to two orders of magnitude, more than the pool itself does. That is why TenMon prices the oracle, not just the pool.
+- 9 more pools that CoinGecko listed with $3k+ liquidity held less than $1,000 of quote depth on-chain. TenMon reads the chain and leaves them out instead of trusting the listing.
 
-Every number on screen shows its source, its time or slot, and whether it is exact, approximate or assumed.
+## How it works
 
-## How the CoinGecko API is used
+1. **Read the pool at one slot.** One `getMultipleAccounts` reads the pool, both vaults, both mints, PumpSwap's `GlobalConfig` and the Pump Fees `FeeConfig`. Reserves include PumpSwap's signed virtual quote reserve; the fee is the exact tier the program would charge (canonical tier by market cap, flat or exotic fees, creator override). See [`packages/data/src/pumpswap/`](packages/data/src/pumpswap/).
+2. **Price four attack paths** for each target move (±5, 10, 25%), in closed form with 50-digit decimals ([`packages/core/src/cp.ts`](packages/core/src/cp.ts), [`scenarios.ts`](packages/core/src/scenarios.ts)):
+   - **A · atomic bundle**: push, read, unwind in one transaction (only if the oracle reads spot inside it);
+   - **B · leader window**: every needed sample inside one leader's 4 slots;
+   - **C · timed pushes**: push at each sample the attacker must win, losing `Y·(s−1)²/s` to arbitrage each time;
+   - **C · hold**: keep the price off for the whole window, re-pushing every time arbitrage closes the gap.
+3. **Match the oracle.** Profiles: spot-at-read; percolator's keeper median (26 samples, 7 s apart, so the attacker must win 14 and hold ~91 s; values read from `percolator-oracle-keeper` @3537cf0); and a 30-sample resolver median ([`profiles.ts`](packages/core/src/profiles.ts)).
+4. **Compare to the prize.** Prize = position × move. Ratio = cheapest cost ÷ prize. PASS ≥ 3 (the safety factor, a policy choice), WARN 1–3, FAIL < 1. Max safe size = the position at which every move still costs ≥ 3× its prize ([`verdict.ts`](packages/core/src/verdict.ts), [`gate.ts`](packages/core/src/gate.ts)).
+5. **Publish.** The server recomputes the report and writes an SPL Memo to devnet: `tenmon:v1 verdict=… hash=<sha256 of canonical inputs> pool=… slot=… max_safe_usd=… S=3`. The page offers the exact inputs file; `sha256sum` of it equals the hash ([`apps/web/lib/publish.ts`](apps/web/lib/publish.ts), [`canonical.ts`](packages/core/src/canonical.ts)). Example: [devnet tx 547jahmH…](https://explorer.solana.com/tx/547jahmHPYxNgsPiZHDSmUneaWVs4B7JMbs7dKTaXaef362NEMo7nuiqLMCrPNHZcfzpmqnTik4NqoVQV4pys5EQ?cluster=devnet).
 
-*(Planned; updated as it ships.)*
-- On-chain token pools, to discover every Solana pool of a token.
-- Pool data and OHLCV, for prices, volatility and charts.
-- Second/minute OHLCV across pools of the same token, to **measure how fast arbitrage closes a price gap**. This is the key input of the "open market" scenario.
-- Pool trades (idle gaps), holder data, megafilter (a leaderboard of thin pools behind listed markets), WebSocket (live deviation alerts) and derivatives tickers (money at stake on other venues).
+Every number carries its source (`rpc`, `coingecko`, `computed`, `assumed`, `manual`), its slot or time, and its exactness (`exact`, `approx`, `assumed`, `unverified`). Hover any labeled number in the app.
 
-Data shown in the app is attributed to CoinGecko.
+## API
 
-## How Solana is used
+```
+GET /api/gate?pool=<PumpSwap pool>&profile=KEEPER_MEDIAN|SPOT_AT_READ|RESOLVER_MEDIAN&size=<USD>
+→ 200 { overall: { verdict, ratio, maxSafeUsd, ... }, perTarget: [...], pushTable: [...],
+        input: { pool: { baseReserve: { value, source, slot, exactness }, ... } }, assumptionsHash, crossCheck }
+→ 400 not a PumpSwap pool / bad params · 502 { error, source: "rpc" | "coingecko" } (no numbers on a failed source)
 
-*(Planned; updated as it ships.)*
-- Mainnet pool, vault and reserve accounts are read over RPC (read-only).
-- An Anchor program on devnet stores each verdict in an account that other programs can read, and emits an event per verdict. That event history is a public track record.
-- Gated price markets run on the pm-AMM program (devnet) with burner wallets, so anyone can trade in one tap.
-- The attack model is Solana-specific: Jito bundles, leader windows and off-chain keepers.
+POST /api/publish?pool=...&profile=...&size=...   → { signature, explorer, memo, hash, canonicalInput }   (devnet)
+```
 
-## Setup
+## Sponsors and data
 
-*(Filled in when the first milestone ships.)* Requirements: Node 24, pnpm, WSL Ubuntu for Anchor. Copy `.env.example` to `.env` and fill in your own keys. Never commit `.env`.
+- **Solana**: mainnet account reads for every pool; devnet SPL Memo for published verdicts. The attack model is Solana-specific (atomic bundles, leader windows, off-chain keepers).
+- **Helius**: mainnet and devnet RPC. **OrbitFlare**: fallback RPC. Thanks to both for the hackathon plans.
+- **CoinGecko** (on-chain API, Analyst plan): the board's candidate pools (`/onchain/pools/megafilter`), a token's pools (`/onchain/networks/solana/tokens/{mint}/pools`), the quote token's USD price (`/onchain/simple/networks/solana/token_price/{mints}`) and the per-pool cross-check (`/onchain/networks/solana/pools/{address}`). See [`packages/data/src/coingecko/`](packages/data/src/coingecko/). Data provided by CoinGecko: https://www.coingecko.com/en/api
+
+## Run it
+
+Requirements: Node 24 and pnpm 12.
+
+```bash
+pnpm install --frozen-lockfile
+pnpm typecheck && pnpm test          # 54 tests: hand-computed vectors, property tests, fixtures from mainnet
+cd apps/web
+# set in your shell (never commit them): COINGECKO_API_KEY, COINGECKO_BASE_URL,
+# MAINNET_RPC_URL, DEVNET_RPC_URL, PUBLISHER_SECRET_KEY (devnet keypair as a JSON array)
+pnpm build && pnpm start
+```
+
+`TENMON_LIVE=1 pnpm --filter @tenmon/data test` runs a live read of a real pool.
+
+## What TenMon does not catch
+
+Admin-key or upgrade takeovers, account-validation bugs, order-book spoofing, and oracles that do not read a DEX pool. v1 prices PumpSwap (constant-product) pools only; other pool types are listed as "not supported in v1". Known simplifications, all stated in the app: arbitrage closes a gap in one slot (assumed), bundle tip $0 (lower bound), the keeper's circuit breaker is not modelled (so the cost shown is a lower bound), and Token-2022 transfer fees are not modelled (the fee is then labeled unverified).
 
 ## Credits and prior art
 
-TenMon builds on public research from the EVM world: Euler's oracle risk grading and attack simulator (M. Bentley), Chaos Labs' Uniswap v3 TWAP Market Risk app, Uniswap Labs' oracle manipulation analysis, Mackinga et al. (IACR ePrint 2022/445), Müller et al. (arXiv 2606.03548), and Paradigm's pm-AMM (Moallemi and Robinson). These EVM tools are offline today. TenMon aims to be a live, open, per-token version for Solana's long tail.
+TenMon builds on public research from the EVM world: Euler's oracle risk grading and cost-of-attack work (M. Bentley), Chaos Labs' Uniswap v3 TWAP Market Risk app, Uniswap Labs' oracle manipulation analysis, Mackinga et al. (IACR ePrint 2022/445), Müller et al. (arXiv 2606.03548), and Paradigm's pm-AMM (Moallemi, Robinson). TenMon's contribution is a live, open, per-pool version for Solana's long tail, with Solana-specific attack paths and on-chain verdicts.
 
 ## Disclaimer
 
-Research tool. Estimates depend on stated assumptions and can be wrong. Devnet only; no real funds; no token. Not financial advice. Not affiliated with or endorsed by Solana Foundation, CoinGecko, PREDICT, Helius, OrbitFlare, Kamino or percolator.
+Research tool. Estimates depend on stated assumptions and can be wrong. Devnet only for writes; no real funds; no token. Not financial advice. Not affiliated with or endorsed by the Solana Foundation, CoinGecko, Helius, OrbitFlare, PREDICT, percolator or any other project named here.
