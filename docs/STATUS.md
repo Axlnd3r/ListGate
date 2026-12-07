@@ -2,7 +2,7 @@
 
 ## Sprint to the Solana deadline (from 2026-12-07; see DECISIONS 2026-12-07)
 
-Planned submission **8 Dec 12:00 UTC** (19:00 WIB); hard close 21:00 UTC. **Go/no-go: 8 Dec 00:00 UTC** (07:00 WIB): `/api/gate` and the report page must be live, or the Solana entry is dropped.
+Planned submission **8 Dec 12:00 UTC** (19:00 WIB); hard close 21:00 UTC. **Go/no-go: MET** on 7 Dec 06:20 UTC (live at https://tenmon-pink.vercel.app). Remaining: merge PR for README/submission URL (`w/claude/sprint` adda638), record the video, submit.
 
 | Order | Work | Who | State |
 |---|---|---|---|
@@ -12,7 +12,7 @@ Planned submission **8 Dec 12:00 UTC** (19:00 WIB); hard close 21:00 UTC. **Go/n
 | 4 | T-06 + T-07 | Claude | DONE on `w/claude/sprint`; keeper = V-05 values (26 samples, 14 needed, 91 s) |
 | 5 | T-09 `/api/gate` + T-10 report page | Claude | DONE on `w/claude/sprint`; `next build` ok; local run checked |
 | 6 | Devnet Memo publish of the verdict hash | Claude | DONE: tx 547jahmH…pys5EQ (devnet), sha256(inputs) == hash verified. Publisher 6ZRPW2RFyk9Qt8Hvhi61i6ay4HLNxsys1b1CkuB7Rg12 (key in WSL `~/.config/tenmon/devnet-publisher.json`) |
-| 7 | Merge PR `w/claude/sprint` (now includes the redesign), then U-6 Vercel deploy | user | next |
+| 7 | U-6 Vercel deploy | user + Claude | DONE 2026-12-07 06:20 UTC: https://tenmon-pink.vercel.app (main 4542931). Verified: pages/APIs 200, live data filled, devnet publish from production tx 2YH53ab5…YnU, sha256(inputs) == hash |
 | 8 | T-17 README, `submission/solana.md`, `submission/video-script.md` | Claude | DONE on `w/claude/sprint` (5ac9967); live URL and video link to fill in |
 | 9 | V-03 + T-14 pm-AMM | — | SKIPPED for 8 Dec (user) |
 | 10 | Video and submission (U-7) | user | 8 Dec |
