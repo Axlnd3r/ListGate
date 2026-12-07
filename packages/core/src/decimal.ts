@@ -5,3 +5,4 @@ export const D: typeof Decimal = Decimal.clone({
   precision: 50,
   rounding: Decimal.ROUND_HALF_EVEN,
 });
+export type { Decimal } from "decimal.js";

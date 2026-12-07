@@ -1,0 +1,150 @@
+// CoinGecko on-chain client (PLAN Task 4). Routes, header and the PumpSwap dex id come from
+// docs/research/verify/V-02-luna.md (CoinGecko docs read 2026-12-04) and were checked live by
+// Claude on 2026-12-07 with the Analyst key: /onchain/networks/solana/tokens/{mint}/pools,
+// /onchain/networks/solana/pools/{address}, /onchain/simple/networks/solana/token_price/{mints}.
+import { D, type Decimal, type Dex, type Sourced } from "@tenmon/core";
+
+export const COINGECKO_ATTRIBUTION = {
+  text: "Data provided by CoinGecko",
+  url: "https://www.coingecko.com/en/api",
+} as const;
+
+const DEX_MAP: Record<string, Dex> = {
+  pumpswap: "pumpswap",
+  "raydium-clmm": "raydium-clmm",
+  "orca": "orca-whirlpool",
+  "meteora-dlmm": "meteora-dlmm",
+};
+
+export interface CgPool {
+  address: string;
+  dex: Dex | null;
+  dexId: string;
+  name: string;
+  baseMint: string;
+  quoteMint: string;
+  reserveUsd: Sourced<Decimal>;
+  volume24hUsd: Sourced<Decimal>;
+  priceUsd: Sourced<Decimal>; // base token price in USD
+  quotePriceUsd: Sourced<Decimal>;
+  endpoint: string;
+}
+
+export interface CoinGeckoClient {
+  tokenPools(mint: string): Promise<CgPool[]>;
+  pool(address: string): Promise<CgPool>;
+  tokenPriceUsd(mint: string): Promise<Sourced<Decimal>>;
+}
+
+export class CoinGeckoError extends Error {
+  status: number;
+  endpoint: string;
+  constructor(status: number, endpoint: string, message: string) {
+    super(message);
+    this.name = "CoinGeckoError";
+    this.status = status;
+    this.endpoint = endpoint;
+  }
+}
+
+interface RawPool {
+  attributes: Record<string, unknown> & {
+    address: string;
+    name: string;
+    base_token_price_usd: string | null;
+    quote_token_price_usd: string | null;
+    reserve_in_usd: string | null;
+    volume_usd?: { h24?: string | null };
+  };
+  relationships: {
+    base_token: { data: { id: string } };
+    quote_token: { data: { id: string } };
+    dex: { data: { id: string } };
+  };
+}
+
+const stripNet = (id: string) => id.replace(/^solana_/, "");
+
+function num(x: string | null | undefined, endpoint: string, field: string): Decimal {
+  if (x === null || x === undefined || x === "") {
+    throw new CoinGeckoError(200, endpoint, `CoinGecko returned no ${field}.`);
+  }
+  return new D(x);
+}
+
+export function createCoinGeckoClient(opts: {
+  apiKey: string;
+  baseUrl: string;
+  fetch?: typeof fetch;
+  now?: () => Date;
+  ttlMs?: number;
+}): CoinGeckoClient {
+  const f = opts.fetch ?? fetch;
+  const now = opts.now ?? (() => new Date());
+  const ttl = opts.ttlMs ?? 60_000;
+  const base = opts.baseUrl.replace(/\/+$/, "");
+  const cache = new Map<string, { t: number; at: string; body: unknown }>();
+
+  async function get(path: string): Promise<{ body: unknown; at: string; endpoint: string }> {
+    const endpoint = `/onchain${path}`;
+    const hit = cache.get(endpoint);
+    const t = now().getTime();
+    if (hit && t - hit.t < ttl) return { body: hit.body, at: hit.at, endpoint };
+    let res: Response;
+    try {
+      res = await f(`${base}${endpoint}`, {
+        headers: { accept: "application/json", "x-cg-pro-api-key": opts.apiKey },
+      });
+    } catch (e) {
+      throw new CoinGeckoError(0, endpoint, `CoinGecko request failed: ${(e as Error).name}`);
+    }
+    if (!res.ok) throw new CoinGeckoError(res.status, endpoint, `CoinGecko returned HTTP ${res.status} for ${endpoint}`);
+    const body = (await res.json()) as unknown;
+    const at = now().toISOString();
+    cache.set(endpoint, { t, at, body });
+    return { body, at, endpoint };
+  }
+
+  function toPool(p: RawPool, at: string, endpoint: string): CgPool {
+    const a = p.attributes;
+    const s = (v: Decimal): Sourced<Decimal> => ({ value: v, source: "coingecko", at, exactness: "approx" });
+    const dexId = p.relationships.dex.data.id;
+    return {
+      address: a.address,
+      dex: DEX_MAP[dexId] ?? null,
+      dexId,
+      name: a.name,
+      baseMint: stripNet(p.relationships.base_token.data.id),
+      quoteMint: stripNet(p.relationships.quote_token.data.id),
+      reserveUsd: s(num(a.reserve_in_usd ?? "0", endpoint, "reserve_in_usd")),
+      volume24hUsd: s(num(a.volume_usd?.h24 ?? "0", endpoint, "volume_usd.h24")),
+      priceUsd: s(num(a.base_token_price_usd, endpoint, "base_token_price_usd")),
+      quotePriceUsd: s(num(a.quote_token_price_usd, endpoint, "quote_token_price_usd")),
+      endpoint,
+    };
+  }
+
+  return {
+    async tokenPools(mint) {
+      const { body, at, endpoint } = await get(`/networks/solana/tokens/${encodeURIComponent(mint)}/pools?include=dex`);
+      const data = (body as { data?: RawPool[] }).data ?? [];
+      return data.map((p) => toPool(p, at, endpoint));
+    },
+    async pool(address) {
+      const { body, at, endpoint } = await get(`/networks/solana/pools/${encodeURIComponent(address)}`);
+      const p = (body as { data?: RawPool }).data;
+      if (!p) throw new CoinGeckoError(404, endpoint, `CoinGecko has no pool ${address}.`);
+      return toPool(p, at, endpoint);
+    },
+    async tokenPriceUsd(mint) {
+      const { body, at, endpoint } = await get(`/simple/networks/solana/token_price/${encodeURIComponent(mint)}`);
+      const prices = (body as { data?: { attributes?: { token_prices?: Record<string, string | null> } } }).data
+        ?.attributes?.token_prices;
+      const v = prices?.[mint];
+      if (v === null || v === undefined) {
+        throw new CoinGeckoError(200, endpoint, `CoinGecko has no USD price for ${mint}.`);
+      }
+      return { value: new D(v), source: "coingecko", at, exactness: "approx", note: endpoint };
+    },
+  };
+}
