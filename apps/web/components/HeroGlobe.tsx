@@ -106,7 +106,7 @@ export function HeroGlobe({ tag }: { tag?: string }) {
         const land = mask[j * MW + i]! > 0.52;
         const a = land ? 0.42 * p.light : 0.09 * p.light;
         const s = land ? 3.2 : 2;
-        ctx.fillStyle = `rgba(229,255,93,${a.toFixed(3)})`;
+        ctx.fillStyle = `rgba(255,69,58,${a.toFixed(3)})`;
         ctx.fillRect(p.x, p.y, s, s);
       }
 
@@ -124,10 +124,10 @@ export function HeroGlobe({ tag }: { tag?: string }) {
         }
         const pt = q.pt;
         const rr = 2 + age * 18;
-        ctx.strokeStyle = `rgba(229,255,93,${(0.8 * (1 - age)).toFixed(3)})`;
+        ctx.strokeStyle = `rgba(255,69,58,${(0.8 * (1 - age)).toFixed(3)})`;
         ctx.lineWidth = 1;
         ctx.strokeRect(pt.x - rr, pt.y - rr, rr * 2, rr * 2);
-        ctx.fillStyle = `rgba(229,255,93,${(1 - age).toFixed(3)})`;
+        ctx.fillStyle = `rgba(255,69,58,${(1 - age).toFixed(3)})`;
         ctx.fillRect(pt.x - 2, pt.y - 2, 5, 5);
       }
 
@@ -143,7 +143,7 @@ export function HeroGlobe({ tag }: { tag?: string }) {
           const yy = (c.y * 0.5 + k * 0.022) * H + 40;
           if (yy > H * 0.42) continue;
           const fade = 1 - k / c.len;
-          ctx.fillStyle = `rgba(229,255,93,${(0.28 * fade).toFixed(3)})`;
+          ctx.fillStyle = `rgba(255,69,58,${(0.28 * fade).toFixed(3)})`;
           ctx.fillText(c.digits[(k + Math.floor(t / 400)) % c.digits.length]!, c.x * W, yy);
         }
       }

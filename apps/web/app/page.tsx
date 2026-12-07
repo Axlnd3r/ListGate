@@ -1,6 +1,8 @@
 import { D } from "@tenmon/core";
 import { redirect } from "next/navigation";
+import { ApiInAction } from "@/components/ApiInAction";
 import { CoinSphere } from "@/components/CoinSphere";
+import { LivePrices } from "@/components/LivePrices";
 import { HeroGlobe } from "@/components/HeroGlobe";
 import { CitrineButton, Pix } from "@/components/Pix";
 import { StatAccordion } from "@/components/StatAccordion";
@@ -17,24 +19,21 @@ async function go(form: FormData) {
   redirect(`/token/${q}`);
 }
 
-function Gauge({ ratio, verdict }: { ratio: number; verdict: "PASS" | "WARN" | "FAIL" }) {
-  // Semicircle from 0× to 4×; the bar (3×) is marked.
-  const f = Math.max(0, Math.min(1, ratio / 4));
+function Gauge({ ratio }: { ratio: number }) {
+  // Codex-style semicircle: 0× to 4× of the prize; the arc stops at the ratio.
+  const f = Math.max(0.02, Math.min(1, ratio / 4));
   const a = Math.PI * (1 - f);
-  const r = 62;
-  const x = 80 + Math.cos(a) * r;
-  const y = 80 - Math.sin(a) * r;
-  const bar = Math.PI * (1 - 3 / 4);
+  const x = 80 + Math.cos(a) * 58;
+  const y = 82 - Math.sin(a) * 58;
   return (
-    <svg width="160" height="96" viewBox="0 0 160 96" aria-hidden>
-      <path d="M18 80 A62 62 0 0 1 142 80" fill="none" stroke="#2c2c2c" strokeWidth="12" />
-      <path d={`M18 80 A62 62 0 0 1 ${x.toFixed(2)} ${y.toFixed(2)}`} fill="none" stroke={verdict === "FAIL" ? "#e5ff5d" : "#f2f2f2"} strokeWidth="12" />
-      <line x1={80 + Math.cos(bar) * 52} y1={80 - Math.sin(bar) * 52} x2={80 + Math.cos(bar) * 74} y2={80 - Math.sin(bar) * 74} stroke="#8c8c8c" strokeWidth="2" />
-      <text x="80" y="74" textAnchor="middle" fontSize="26" fill="#f2f2f2" fontFamily="var(--font-sans)" fontWeight="500" letterSpacing="-1">
+    <svg width="200" height="122" viewBox="0 0 160 98" aria-hidden>
+      <path d="M22 82 A58 58 0 0 1 138 82" fill="none" stroke="#2a2a2a" strokeWidth="11" strokeLinecap="round" />
+      <path d={`M22 82 A58 58 0 0 1 ${x.toFixed(2)} ${y.toFixed(2)}`} fill="none" stroke="#3fd18b" strokeWidth="11" strokeLinecap="round" />
+      <text x="80" y="78" textAnchor="middle" fontSize="27" fill="#f2f2f2" fontFamily="var(--font-sans)" fontWeight="500" letterSpacing="-1.2">
         {ratio.toFixed(1)}×
       </text>
-      <text x="80" y="92" textAnchor="middle" fontSize="10" fill="#8c8c8c" fontFamily="var(--font-mono)">
-        COST ÷ PRIZE
+      <text x="80" y="93" textAnchor="middle" fontSize="9.5" fill="#bdbdbd" fontFamily="var(--font-sans)">
+        cost ÷ prize
       </text>
     </svg>
   );
@@ -113,22 +112,21 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
         </div>
         <div className="bento">
           <div className="cellx">
-            <h3 data-reveal>Cost to fake</h3>
+            <h3 data-reveal>Live prices</h3>
             <p data-reveal style={{ ["--d" as string]: "100ms" }}>
-              What an attacker burns to push the price 10% and hold it through a keeper&apos;s median. Cheapest first.
+              Spot prices read from each pool&apos;s reserves on Solana every few seconds, for the coins a market might list next.
             </p>
             {rows.length > 0 ? (
-              <div className="listw" data-reveal="rise" style={{ ["--d" as string]: "200ms" }}>
-                {rows.slice(0, 6).map((r) => (
-                  <a key={r.address} href={`/pool/${r.address}`}>
-                    {r.image ? <img src={r.image} alt="" /> : <span className="ph" />}
-                    <span className="nm">{r.symbol}</span>
-                    <span className="rt">
-                      <span className={`vd ${r.verdict1k}`}>{VERDICT_WORD[r.verdict1k]}</span>
-                      <span className="cs">{usd(r.cost10Keeper)}</span>
-                    </span>
-                  </a>
-                ))}
+              <div data-reveal="rise" style={{ ["--d" as string]: "200ms" }}>
+                <LivePrices
+                  rows={rows.slice(0, 6).map((r) => ({
+                    address: r.address,
+                    symbol: r.symbol,
+                    image: r.image,
+                    price: r.priceUsd.toSignificantDigits(10).toNumber(),
+                    change24h: r.change24hPct,
+                  }))}
+                />
               </div>
             ) : (
               <div className="err" style={{ marginTop: 40 }}>The board could not be loaded. No numbers are shown.</div>
@@ -144,13 +142,16 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
               math.
             </p>
             {cheapest ? (
-              <div className="gauge" data-reveal="rise" style={{ ["--d" as string]: "200ms" }}>
-                <div className="q">Open a $1,000 market on {cheapest.symbol}?</div>
-                <Gauge ratio={gRatio} verdict={gRatio < 1 ? "FAIL" : gRatio < 3 ? "WARN" : "PASS"} />
-                <div className="label sm muted">Safe up to {usd(cheapest.maxSafeKeeper)}</div>
-                <div className="opts">
-                  <span className={gRatio >= 3 ? "on" : ""}>Open it</span>
-                  <span className={gRatio < 3 ? "on" : ""}>Size it down</span>
+              <div className="pmw" data-reveal="rise" style={{ ["--d" as string]: "200ms" }}>
+                <div className="pm-back" aria-hidden />
+                <div className="pm-card">
+                  <div className="q">Safe to open a $1,000 market on {cheapest.symbol}?</div>
+                  <Gauge ratio={gRatio} />
+                  <div className="yn">
+                    <span className={gRatio < 3 ? "on" : ""}>No</span>
+                    <span className={gRatio >= 3 ? "on" : ""}>Yes</span>
+                  </div>
+                  <div className="pm-foot">+10% costs {usd(cheapest.cost10Keeper)} · safe up to {usd(cheapest.maxSafeKeeper)}</div>
                 </div>
               </div>
             ) : null}
@@ -178,6 +179,22 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
         </div>
       </section>
 
+      {/* ── the gate in action ── */}
+      {rows.length > 0 ? (
+        <section className="sec" id="action">
+          <div className="sechd">
+            <h2 className="h2" data-reveal>
+              See the gate
+              <span className="l2">in action</span>
+            </h2>
+            <p data-reveal style={{ ["--d" as string]: "150ms" }}>
+              Click around. Every panel is a live call to TenMon&apos;s API for a real coin, with the real response and latency.
+            </p>
+          </div>
+          <ApiInAction coins={rows.slice(0, 4).map((r) => ({ address: r.address, symbol: r.symbol, image: r.image }))} />
+        </section>
+      ) : null}
+
       {/* ── coverage ── */}
       <section className="sec" id="coverage">
         <div className="sechd">
@@ -186,7 +203,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
             <span className="l2">priced as it lands</span>
           </h2>
           <p data-reveal style={{ ["--d" as string]: "150ms" }}>
-            The newest PumpSwap pools, read on-chain. Citrine rings mark the coins a $1,000 market would not survive. Drag
+            The newest PumpSwap pools, read on-chain. Red rings mark the coins a $1,000 market would not survive. Drag
             the sphere; hover a coin.
           </p>
         </div>

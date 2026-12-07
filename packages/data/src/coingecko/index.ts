@@ -31,6 +31,7 @@ export interface CgPool {
   baseSymbol?: string;
   imageUrl?: string | null;
   createdAt?: string | null;
+  change24hPct?: number | null; // CoinGecko price_change_percentage.h24
 }
 
 export interface CoinGeckoClient {
@@ -91,6 +92,17 @@ interface RawPool {
 
 const stripNet = (id: string) => id.replace(/^solana_/, "");
 
+/** CoinGecko returns some names and symbols HTML-escaped (e.g. "A&amp;M"); show them as text. */
+export function unescapeHtml(x: string): string {
+  return x
+    .replace(/&#(\d+);/g, (_, d: string) => String.fromCharCode(Number(d)))
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&");
+}
+
 function num(x: string | null | undefined, endpoint: string, field: string): Decimal {
   if (x === null || x === undefined || x === "") {
     throw new CoinGeckoError(200, endpoint, `CoinGecko returned no ${field}.`);
@@ -139,7 +151,7 @@ export function createCoinGeckoClient(opts: {
       address: a.address,
       dex: DEX_MAP[dexId] ?? null,
       dexId,
-      name: a.name,
+      name: unescapeHtml(a.name),
       baseMint: stripNet(p.relationships.base_token.data.id),
       quoteMint: stripNet(p.relationships.quote_token.data.id),
       reserveUsd: s(num(a.reserve_in_usd ?? "0", endpoint, "reserve_in_usd")),
@@ -148,6 +160,11 @@ export function createCoinGeckoClient(opts: {
       quotePriceUsd: s(num(a.quote_token_price_usd, endpoint, "quote_token_price_usd")),
       endpoint,
       createdAt: typeof a.pool_created_at === "string" ? a.pool_created_at : null,
+      change24hPct: (() => {
+        const pc = a.price_change_percentage as { h24?: string | null } | undefined;
+        const v = pc?.h24 == null ? NaN : Number(pc.h24);
+        return Number.isFinite(v) ? v : null;
+      })(),
     };
   }
 
@@ -157,7 +174,7 @@ export function createCoinGeckoClient(opts: {
     return (b.data ?? []).map((p) => {
       const out = toPool(p, at, endpoint);
       const t = tokens.get(p.relationships.base_token.data.id);
-      if (t?.symbol) out.baseSymbol = t.symbol;
+      if (t?.symbol) out.baseSymbol = unescapeHtml(t.symbol);
       out.imageUrl = t?.image_url && !t.image_url.includes("missing") ? t.image_url : null;
       return out;
     });

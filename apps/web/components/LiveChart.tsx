@@ -4,10 +4,8 @@
 // labelled with what that push costs under the selected oracle. Display only: numbers here are JS floats.
 import { useEffect, useMemo, useRef, useState } from "react";
 
-export interface Band {
-  bps: number; // signed: +1000 = 10% up
-  cost: string; // formatted USD under the selected oracle
-}
+import type { Band } from "@/lib/coin";
+export type { Band } from "@/lib/coin";
 
 interface Candle {
   t: number;
@@ -122,15 +120,15 @@ export function LiveChart({ pool, bands }: { pool: string; bands: Band[] }) {
 
   const W = 960, H = 380, L = 8, R = 150, T = 16, B = 28;
   const ref = live?.price ?? series[series.length - 1]?.c ?? 0;
-  const inner = bands.filter((b) => Math.abs(b.bps) <= 1000);
-  const outer = bands.filter((b) => Math.abs(b.bps) > 1000);
+  const inner = bands.filter((b) => Math.abs(b.mult - 1) <= 0.12);
+  const outer = bands.filter((b) => Math.abs(b.mult - 1) > 0.12);
   let lo = Infinity, hi = -Infinity;
   for (const x of series) {
     lo = Math.min(lo, x.l);
     hi = Math.max(hi, x.h);
   }
   for (const b of inner) {
-    const p = ref * (1 + b.bps / 10_000);
+    const p = ref * b.mult;
     lo = Math.min(lo, p);
     hi = Math.max(hi, p);
   }
@@ -206,14 +204,12 @@ export function LiveChart({ pool, bands }: { pool: string; bands: Band[] }) {
           ))}
           {/* manipulation bands */}
           {inner.map((b) => {
-            const p = ref * (1 + b.bps / 10_000);
-            const up = b.bps > 0;
+            const p = ref * b.mult;
             return (
-              <g key={b.bps}>
-                <line x1={L} x2={W - R} y1={y(p)} y2={y(p)} stroke={up ? "#e5ff5d" : "#8a8a8a"} strokeOpacity={Math.abs(b.bps) >= 1000 ? 0.75 : 0.4} strokeDasharray="5 5" />
-                <text x={W - R + 8} y={y(p) + 4} fontSize="11.5" fill={up ? "#e5ff5d" : "#9c9c9c"} fontFamily="var(--mono)">
-                  {up ? "+" : "−"}
-                  {Math.abs(b.bps) / 100}% · {b.cost}
+              <g key={b.label}>
+                <line x1={L} x2={W - R} y1={y(p)} y2={y(p)} stroke={b.up ? "#ff453a" : "#8a8a8a"} strokeOpacity={b.major ? 0.75 : 0.4} strokeDasharray="5 5" />
+                <text x={W - R + 8} y={y(p) + 4} fontSize="11.5" fill={b.up ? "#ff6b61" : "#9c9c9c"} fontFamily="var(--mono)">
+                  {b.label} · {b.cost}
                 </text>
               </g>
             );
@@ -226,8 +222,8 @@ export function LiveChart({ pool, bands }: { pool: string; bands: Band[] }) {
             const bot = y(Math.min(c.o, c.c));
             return (
               <g key={c.t} opacity={hover === null || hover === i ? 1 : 0.55}>
-                <line x1={x(i)} x2={x(i)} y1={y(c.h)} y2={y(c.l)} stroke={upC ? "#e5ff5d" : "#6e6e6e"} strokeWidth="1" />
-                <rect x={x(i) - bw / 2} y={top} width={bw} height={Math.max(1, bot - top)} fill={upC ? "#e5ff5d" : "#3a3a3a"} stroke={upC ? "none" : "#6e6e6e"} strokeWidth="0.8" />
+                <line x1={x(i)} x2={x(i)} y1={y(c.h)} y2={y(c.l)} stroke={upC ? "#3fd18b" : "#ff453a"} strokeWidth="1" />
+                <rect x={x(i) - bw / 2} y={top} width={bw} height={Math.max(1, bot - top)} fill={upC ? "#3fd18b" : "#ff453a"} />
               </g>
             );
           })}
@@ -253,13 +249,12 @@ export function LiveChart({ pool, bands }: { pool: string; bands: Band[] }) {
       )}
       <div className="lc-foot">
         {outer.map((b) => (
-          <span key={b.bps}>
-            {b.bps > 0 ? "+" : "−"}
-            {Math.abs(b.bps) / 100}% (off chart) · {b.cost}
+          <span key={b.label}>
+            {b.label} (off chart) · {b.cost}
           </span>
         ))}
         <span className="muted">
-          Candles: <a href="https://www.coingecko.com/en/api">Data provided by CoinGecko</a> · newest candle follows the on-chain spot price (reserves × quote USD)
+          Candles: <a href="https://www.coingecko.com/en/api">Data provided by CoinGecko</a> · newest candle follows the on-chain spot price (pool reserves × USD price of the other side)
         </span>
       </div>
     </div>

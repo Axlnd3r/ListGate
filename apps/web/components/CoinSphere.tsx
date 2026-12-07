@@ -1,6 +1,6 @@
 "use client";
 // A turning sphere of round coin icons (Codex "coverage" style): the newest PumpSwap coins.
-// Drag to spin (with inertia), hover for the numbers, click to open the coin. FAIL coins carry a citrine ring.
+// Drag to spin (with inertia), hover for the numbers, click to open the coin. FAIL coins carry a red ring.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { type Asset, VERDICT_WORD } from "@/lib/assets";
 

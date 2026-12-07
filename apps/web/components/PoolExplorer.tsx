@@ -3,13 +3,14 @@ import { D, type ProfileKind, type Verdict } from "@tenmon/core";
 import { useMemo, useState } from "react";
 import { usd } from "@/lib/fmt";
 import { PROFILE_LONG, PROFILE_SHORT, SAFETY, evaluate, fromSnapshot, profileOf, type PoolSnapshot } from "@/lib/snapshot";
-import { LiveChart, type Band } from "./LiveChart";
+import { coinBands, coinIsQuote, type Band } from "@/lib/coin";
+import { LiveChart } from "./LiveChart";
 
 const TARGETS = [500, 1000, 2500];
 const CURVE = [50, 100, 200, 300, 500, 750, 1000, 1500, 2000, 2500, 3500, 5000];
 const PROFILES: ProfileKind[] = ["KEEPER_MEDIAN", "SPOT_AT_READ", "RESOLVER_MEDIAN"];
-// Single-accent chart: the active oracle is citrine, the others are grey; the prize line is white.
-const ACTIVE = "#e5ff5d";
+// Single-accent chart: the active oracle is red, the others are grey; the prize line is white.
+const ACTIVE = "#ff453a";
 const IDLE = "#565656";
 const COLORS: Record<ProfileKind, string> = { KEEPER_MEDIAN: IDLE, SPOT_AT_READ: IDLE, RESOLVER_MEDIAN: IDLE };
 const PATH_LABEL: Record<string, string> = {
@@ -55,18 +56,14 @@ export function PoolExplorer({ snap, initialProfile, initialSize }: { snap: Pool
 
   const quoteDepth = pool.quoteReserve.value.times(pool.quoteUsd.value);
 
-  // Bands on the live chart: the cheapest way to push the price up or down by each move, under this oracle.
+  // Bands on the live chart, in the coin's terms: the cheapest push for each move under this oracle.
   const bands = useMemo<Band[]>(() => {
-    const out: Band[] = [];
-    for (const m of [500, 1000, 2500]) {
-      const r = evaluate(pool, profile, m, new D(1)).range;
-      for (const dir of ["up", "down"] as const) {
-        let best: import("@tenmon/core").Decimal | null = null;
-        for (const s of r.scenarios) if (s.direction === dir && s.applicable && s.costUsd && (!best || s.costUsd.lt(best))) best = s.costUsd;
-        if (best) out.push({ bps: dir === "up" ? m : -m, cost: usd(best) });
-      }
-    }
-    return out;
+    const ranges = new Map([500, 1000, 2500].map((m) => [m, evaluate(pool, profile, m, new D(1)).range]));
+    return coinBands((m, dir) => {
+      let best: import("@tenmon/core").Decimal | null = null;
+      for (const s of ranges.get(m)!.scenarios) if (s.direction === dir && s.applicable && s.costUsd && (!best || s.costUsd.lt(best))) best = s.costUsd;
+      return best ? usd(best) : null;
+    }, coinIsQuote(pool.baseMint, pool.quoteMint));
   }, [pool, profile]);
 
   return (
@@ -175,7 +172,7 @@ export function PoolExplorer({ snap, initialProfile, initialSize }: { snap: Pool
             <div>
               <h2 style={{ fontSize: 18 }}>Where it breaks</h2>
               <p className="small">
-                Attack cost per oracle vs. {SAFETY.toFixed()}× the prize of a {usd(sizeD)} market. Citrine zone = moves where faking the
+                Attack cost per oracle vs. {SAFETY.toFixed()}× the prize of a {usd(sizeD)} market. Red zone = moves where faking the
                 price pays.
               </p>
             </div>
@@ -225,7 +222,7 @@ function Chart({ curves, active, prizePerMove }: { curves: Record<ProfileKind, n
             {u * 100}%
           </text>
         ))}
-        <path d={underPrize} fill="rgba(229,255,93,0.16)" clipPath="url(#above)" />
+        <path d={underPrize} fill="rgba(255,69,58,0.16)" clipPath="url(#above)" />
         {PROFILES.filter((k) => k !== active).map((k) => (
           <path key={k} d={line(curves[k])} fill="none" stroke={IDLE} strokeWidth="1.5" strokeOpacity="0.9" strokeDasharray="4 4" />
         ))}

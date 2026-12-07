@@ -5,6 +5,7 @@ import "server-only";
 import { D, type Decimal, type Sourced } from "@tenmon/core";
 import type { CgPool, CoinGeckoClient } from "@tenmon/data/coingecko";
 import { decodePool, fetchManyPumpSwapAccounts, parsePumpSwapPool } from "@tenmon/data/pumpswap";
+import { coinIsQuote } from "./coin";
 import { deps } from "./env";
 import { evaluate, maxSafeSize } from "./snapshot";
 
@@ -23,6 +24,8 @@ export interface BoardRow {
   cost10Spot: Decimal;
   maxSafeKeeper: Decimal;
   verdict1k: V;
+  priceUsd: Decimal; // spot from on-chain reserves × quote USD
+  change24hPct: number | null; // CoinGecko
 }
 
 export interface Board {
@@ -53,7 +56,9 @@ async function price(
         const acc = accs.get(c.address);
         if (!acc) return null;
         try {
-          const pool = parsePumpSwapPool(c.address, acc, await quoteUsd(decodePool(acc.pool.data).quoteMint));
+          const dp = decodePool(acc.pool.data);
+          const pool = parsePumpSwapPool(c.address, acc, await quoteUsd(dp.quoteMint));
+          const reversed = coinIsQuote(dp.baseMint, dp.quoteMint);
           const quoteDepthUsd = pool.quoteReserve.value.times(pool.quoteUsd.value);
           if (quoteDepthUsd.lt(opts.minDepthUsd)) {
             below++;
@@ -75,6 +80,10 @@ async function price(
             cost10Spot: evaluate(pool, "SPOT_AT_READ", 1000, size).range.headline.costUsd!,
             maxSafeKeeper: maxSafeSize(pool, "KEEPER_MEDIAN", [500, 1000, 2500]),
             verdict1k,
+            priceUsd: reversed
+              ? pool.baseReserve.value.div(pool.quoteReserve.value).times((await quoteUsd(dp.baseMint)).value)
+              : pool.quoteReserve.value.div(pool.baseReserve.value).times(pool.quoteUsd.value),
+            change24hPct: c.change24hPct ?? null,
           };
         } catch {
           return null; // a pool that fails to read or price is left out, never shown with made-up numbers
