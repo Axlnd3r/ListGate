@@ -1,0 +1,14 @@
+# Pitch video script (target 2:45, hard limit 3:00)
+
+Record at 1280×720 or larger, browser zoom 110%, dark page. Open these tabs first: the live home page, one pool page (the cheapest WARN or FAIL pool on the board at recording time), and the devnet explorer. Speak slowly; the numbers on screen do the work. Say the numbers you actually see, not the ones below (they are from 7 Dec).
+
+| Time | Screen | Voice |
+|---|---|---|
+| 0:00–0:20 | Home hero | "Every perp and prediction market trusts a price. For long-tail tokens that price comes from a thin DEX pool. In 2022 a pump that reportedly cost about 600 dollars left Solend with 1.26 million of bad debt. The question nobody answers before listing: what does it cost to fake this price?" |
+| 0:20–0:50 | Scroll to the live board, point at the top row and the two stat cards | "This is TenMon's live board: active PumpSwap pools, re-read from mainnet every minute. The cheapest one can be pushed ten percent for about two hundred forty dollars against a keeper that takes a median. If the oracle read spot, the same push costs under four dollars. The oracle design changes the cost by up to a hundred times. That's why a liquidity floor is not a safety check." |
+| 0:50–1:40 | Click the top pool. Show the big number, switch the oracle tabs, move the size slider from $1k up until it turns FAIL, then press "Snap to max safe size" | "Here is one pool. TenMon read the pool, both vaults and PumpSwap's own fee config in one call, at one slot. It prices four attack paths: an atomic bundle, a leader window, timed pushes at each oracle sample, and holding the price against arbitrage. Cheapest here: timed pushes. Now the market size. At a thousand dollars this is WARN: faking it costs only 1.4 times the prize. Push the size up and it fails. The largest safe market is about four hundred seventy dollars." |
+| 1:40–2:00 | Scroll to the chart | "The red zone is every move where faking the price pays for a market this size. Switch the oracle and the zone moves." |
+| 2:00–2:25 | Press "Publish to devnet", open the explorer link, show the memo; show the downloaded inputs file and `sha256sum` in a terminal | "A verdict is a record, not a screenshot. TenMon recomputes on the server and writes it to Solana devnet with the hash of its exact inputs. Anyone can re-hash the inputs and check what was claimed, when, and on which data." |
+| 2:25–2:45 | Home, the "Built as infrastructure" cards | "It's an API first: one call before you list, with every number labeled by source, slot and exactness. Open source, with hand-checked math. Reads via Helius, data from CoinGecko. TenMon: know what it costs to fake a price before you put money behind it." |
+
+Do not claim endorsement by any sponsor or protocol. Do not show the `.env` file, the Vercel env page or a terminal with keys.

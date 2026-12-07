@@ -1,12 +1,12 @@
 import type { Decimal } from "decimal.js";
 import { expect } from "vitest";
-import { D } from "../src/decimal.js";
+import { D } from "../src/decimal";
 import type {
   Exactness,
   FeeModel,
   PoolState,
   Sourced,
-} from "../src/types.js";
+} from "../src/types";
 
 const AT = "2026-12-04T00:00:00.000Z";
 
