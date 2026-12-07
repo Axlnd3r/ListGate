@@ -240,6 +240,7 @@ export async function createGatedMarket(p: { pool: string; strikeMult: number; d
   if (!(p.strikeMult > 0.5 && p.strikeMult < 2 && p.strikeMult !== 1)) throw new RangeError("Strike must be within ±50% of the current price.");
 
   // 1. The coin's current price (one read of the pool), then the gate under TenMon's resolver profile.
+  await assertPublisherReserve(devnet(), CREATE_FLOOR_SOL, "TenMon's devnet wallet is low on SOL for market rent. Try again later.");
   const pre = await buildGateReport({ pool: p.pool, profile: "RESOLVER_MEDIAN", stake: { kind: "perps", positionLimitUsd: "1" } }, deps());
   const pp = pre.report.input.pool;
   if (coinIsQuote(pp.baseMint, pp.quoteMint)) throw new RangeError("v1 markets support coin/SOL pools where the coin is the pool's base.");
@@ -341,12 +342,26 @@ export async function relaySigned(b64: string): Promise<string> {
 // ── faucet: test dollars and a little devnet SOL for a burner ──
 
 const lastDrip = new Map<string, number>();
+const DRIPS_PER_HOUR = 30;
+const FAUCET_FLOOR_SOL = 0.2; // below this the faucet stops; market creation may use the rest
+const CREATE_FLOOR_SOL = 0.08; // one market's rent plus fees, with margin
+const dripLog: number[] = [];
+
+async function assertPublisherReserve(conn: Connection, floorSol: number, message: string): Promise<void> {
+  const lamports = await conn.getBalance(publisher().publicKey);
+  if (lamports < floorSol * 1e9) throw new RangeError(message);
+}
+
 export async function faucet(ownerB58: string, ip: string): Promise<{ signature: string; tusd: number; sol: number }> {
   const owner = new PublicKey(ownerB58);
   const now = Date.now();
   for (const k of [ownerB58, `ip:${ip}`]) if (now - (lastDrip.get(k) ?? 0) < 10 * 60_000) throw new RangeError("One drip per 10 minutes, please.");
+  // Guards for a public demo: each drip costs the publisher ~0.012 SOL, and market rent needs SOL too.
+  const recent = dripLog.filter((t) => now - t < 3_600_000);
+  if (recent.length >= DRIPS_PER_HOUR) throw new RangeError("The faucet has given out its hourly amount. Try again in a few minutes.");
   const conn = devnet();
   const pub = publisher();
+  await assertPublisherReserve(conn, FAUCET_FLOOR_SOL, "The faucet is resting so the demo keeps devnet SOL for new markets.");
   const bal = await conn.getBalance(owner);
   const sol = bal < 5_000_000 ? 0.01 : 0;
   const ata = getAssociatedTokenAddressSync(TUSD_MINT, owner);
@@ -358,6 +373,7 @@ export async function faucet(ownerB58: string, ip: string): Promise<{ signature:
   const signature = await sendAsPublisher(ixs);
   lastDrip.set(ownerB58, now);
   lastDrip.set(`ip:${ip}`, now);
+  dripLog.splice(0, dripLog.length, ...recent, now);
   return { signature, tusd: 100, sol };
 }
 

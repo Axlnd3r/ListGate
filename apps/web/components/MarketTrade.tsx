@@ -2,7 +2,8 @@
 // Burner-wallet trading for one TenMon market (DEVNET). The keypair lives in this browser's localStorage
 // and only ever signs devnet transactions that TenMon's server builds; the server relays them.
 import { Keypair, Transaction } from "@solana/web3.js";
-import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 const KEY = "tenmon-burner-v1";
 const ex = (sig: string) => `https://explorer.solana.com/tx/${sig}?cluster=devnet`;
@@ -23,6 +24,26 @@ function loadBurner(): Keypair {
   return kp;
 }
 
+/** Live countdown to the market's end; refreshes the server-rendered page when it ends and when resolution opens. */
+export function Countdown({ end, resolved }: { end: number; resolved: boolean }) {
+  const router = useRouter();
+  const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
+  useEffect(() => {
+    if (resolved) return;
+    const t = setInterval(() => setNow(Math.floor(Date.now() / 1000)), 1000);
+    return () => clearInterval(t);
+  }, [resolved]);
+  const left = end - now;
+  const fired = useRef({ end: left <= 0, open: left <= -46 });
+  useEffect(() => {
+    if (resolved) return;
+    if (left <= 0 && !fired.current.end) { fired.current.end = true; router.refresh(); }
+    if (left <= -46 && !fired.current.open) { fired.current.open = true; router.refresh(); }
+  }, [left, resolved, router]);
+  if (resolved || left <= 0) return <>{new Date(end * 1000).toISOString().slice(11, 16)} UTC</>;
+  return <>{Math.floor(left / 60)}m {String(left % 60).padStart(2, "0")}s</>;
+}
+
 interface Bal {
   sol: number;
   tusd: number;
@@ -36,6 +57,7 @@ export function MarketTrade({ pda, open, ended, resolved, winner }: { pda: strin
   const [amount, setAmount] = useState("10");
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string; sig?: string } | null>(null);
+  const router = useRouter();
 
   useEffect(() => setKp(loadBurner()), []);
   const owner = kp?.publicKey.toBase58() ?? "";
@@ -62,6 +84,7 @@ export function MarketTrade({ pda, open, ended, resolved, winner }: { pda: strin
       const r = await fn();
       setMsg({ ok: true, ...r });
       await refresh();
+      router.refresh(); // re-read the market: the YES price moves after a trade
     } catch (e) {
       setMsg({ ok: false, text: (e as Error).message });
     } finally {
@@ -107,7 +130,6 @@ export function MarketTrade({ pda, open, ended, resolved, winner }: { pda: strin
   const resolve = () =>
     call("resolve", async () => {
       const j = (await post(`/api/markets/${pda}`, { action: "resolve" })) as { resolution: { outcome: string; median: string; sig: string } };
-      setTimeout(() => location.reload(), 1500);
       return { text: `Resolved ${j.resolution.outcome.toUpperCase()}: median $${j.resolution.median} over 30 samples.`, sig: j.resolution.sig };
     });
 

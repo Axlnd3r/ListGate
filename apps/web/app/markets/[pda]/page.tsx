@@ -1,5 +1,5 @@
 import { LiveChart } from "@/components/LiveChart";
-import { MarketTrade } from "@/components/MarketTrade";
+import { Countdown, MarketTrade } from "@/components/MarketTrade";
 import { getMarket, PM_AMM_PROGRAM_ID, TUSD_MINT } from "@/lib/markets";
 
 export const dynamic = "force-dynamic";
@@ -45,13 +45,13 @@ export default async function MarketPage({ params }: { params: Promise<{ pda: st
         <div className="card">
           <div className="mk-big">
             <div>
-              <div className="label sm muted">YES chance</div>
+              <div className="label sm muted">{m.resolved ? "Outcome" : "YES chance (pm-AMM price)"}</div>
               <div className="mk-pct">{m.resolved ? (m.winner === "yes" ? "YES won" : "NO won") : yes !== null ? `${yes}%` : "—"}</div>
             </div>
             <div style={{ textAlign: "right" }}>
               <div className="label sm muted">{m.resolved ? "Resolved" : ended ? "Ended" : "Ends in"}</div>
               <div className="mk-left">
-                {m.resolved || ended ? new Date(m.end * 1000).toISOString().slice(11, 16) + " UTC" : `${Math.floor(m.secondsLeft / 60)}m ${m.secondsLeft % 60}s`}
+                <Countdown end={m.end} resolved={m.resolved} />
               </div>
             </div>
           </div>
