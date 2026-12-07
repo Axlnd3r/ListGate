@@ -1,21 +1,26 @@
 import type { Metadata } from "next";
+import { Geist, Geist_Mono, Instrument_Serif } from "next/font/google";
 import type { ReactNode } from "react";
 import "./globals.css";
 
+const sans = Geist({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
+const mono = Geist_Mono({ subsets: ["latin"], variable: "--font-mono", display: "swap" });
+const serif = Instrument_Serif({ subsets: ["latin"], weight: "400", style: ["normal", "italic"], variable: "--font-serif", display: "swap" });
+
 export const metadata: Metadata = {
-  title: "TenMon — the cost to fake a price",
+  title: "TenMon — what it costs to fake a price",
   description:
-    "Live oracle-manipulation cost for Solana tokens. A listing gate for perps and prediction markets: PASS / WARN / FAIL and the largest safe market size, published on-chain.",
+    "The newest Solana coins, read from mainnet and priced: what an attacker must burn to move each one, and how big a market it can safely back.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" className={`${sans.variable} ${mono.variable} ${serif.variable}`}>
       <body>
         <header className="top">
           <div className="wrap">
             <a className="logo" href="/">
-              <span className="mark" /> TenMon
+              TenMon
             </a>
             <nav>
               <a href="/#board">Board</a>

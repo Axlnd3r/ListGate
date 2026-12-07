@@ -129,8 +129,8 @@ export const getBoard = cached(60_000, async (): Promise<Board> => {
 export const getUniverse = cached(120_000, async (): Promise<Board> => {
   const { cg, now } = deps();
   const q = { networks: "solana", dexes: "pumpswap", reserve_in_usd_min: "2000", sort: "pool_created_at_desc" };
-  const pages = await Promise.all([1, 2, 3, 4, 5].map((page) => cg.megafilter({ ...q, page: String(page) }).catch(() => [] as CgPool[])));
-  const cands = dedupe(pages, 100);
+  const pages = await Promise.all([1, 2, 3, 4, 5, 6, 7].map((page) => cg.megafilter({ ...q, page: String(page) }).catch(() => [] as CgPool[])));
+  const cands = dedupe(pages, 140);
   const { rows, below, slot } = await price(cands, cg, { minDepthUsd: 200 });
   return { rows, at: now().toISOString(), slot, scanned: cands.length, belowFloor: below, quoteUsd: await solUsd(cg) };
 });
