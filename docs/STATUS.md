@@ -17,7 +17,8 @@ Planned submission **8 Dec 12:00 UTC** (19:00 WIB); hard close 21:00 UTC. **Go/n
 | 9 | TenMon Markets on pm-AMM (devnet) | Claude | DONE on `w/claude/sprint` (5566116, ff842c4): gated create, burner trade, median resolve, claim, all verified on devnet and in the browser UI. Live after the PR is merged |
 | 9a | V-06 pm-AMM SDK spike (parallel check) | astra | Not needed any more (Markets verified end to end by Claude); Claude recommends not rerunning it |
 | 9b | Markets data layer: traction from chain, live coins, sell + quotes, keeper, refusals, fixture mode | Claude | DONE on `w/claude/sprint` (772c995, d321e33); sell matched devnet to 0.00002 tUSD; keeper opened its first market |
-| 9c | T-18 Markets UI (Rarible structure, TenMon red) | astra | TODO: starts after the user merges PR `w/claude/sprint` → `main` (`tenmon astra T-18`); 4-hour box |
+| 9c | T-18 Markets UI (Rarible structure, TenMon red) | astra | CHANGES: first run passed every acceptance item and Claude's live test (one-tap from an empty burner, buy/sell matched quotes, 390 px clean); fixes round 1 (featured first, compact traction, image fallback, tile action) in `docs/tasks/T-18.md` |
+| 9d | Markets on SOL-base pools, read-failure flags, review burner as team wallet | Claude | DONE on `w/claude/sprint` (64468ce); 大A market opened on devnet with the coin-price strike |
 | 10 | Video and submission (U-7) | user | 8 Dec |
 
 
