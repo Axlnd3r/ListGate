@@ -18,6 +18,7 @@ const TEAM_WALLETS = new Set<string>([
   "DvQiD7QpcF2CkrhdEtRzsqvds2xTeMnJ1Zt91D6sCo1v",
   "7krf3SmsUourFhmRc1dzXnGZ82YKLkzRt16686AA1bXW",
   "DHnoU4q3vh1zjX9KZ47Q6DNE1r7XFMZKMSSe6PE2SeiP", // Claude's browser burner, T-18 review (7 Dec)
+  "3U2pZqeB2GDuVJCALCLCuF3KpfSZrFMgZhjGBtJbYqky", // Claude review burner (stored key), T-19 review onward (8 Dec)
   ...(process.env.TEAM_WALLETS ?? "").split(",").map((s) => s.trim()).filter(Boolean),
 ]);
 export const isTeamWallet = (w: string) => TEAM_WALLETS.has(w);
