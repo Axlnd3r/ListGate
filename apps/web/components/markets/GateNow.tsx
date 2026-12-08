@@ -40,9 +40,11 @@ export function GateNow({ m }: { m: MarketCard }) {
         TenMon stops its own buy button; pm-AMM itself is permissionless.{f && <> <a className="mx-link" href={explorer("tx", f.sig)}>Flag memo ↗</a></>}</small>
     </section>;
   }
-  if (r) return <div className="mx-gate-now" data-state="holds">
-    <small>Gate re-checked {utc(Date.parse(r.at) / 1000).slice(11)} · holds · faking it now costs ~{usd(r.costUsd)}, largest safe market {usd(r.safeUsd)} ≥ {number(Math.round(r.vaultTusd * 100) / 100)} {m.collateral} at stake · {r.basis} pool
-      <Info label="Gate re-check sources">Mainnet pool reserves at slot {r.slot} × CoinGecko quote price; trade count from CoinGecko. Basis: {basisText(r)}. Computed estimate (TenMon resolver profile) for the move priced at open ({(r.moveBps / 100).toFixed(0)}%) from today&apos;s price toward the target. Re-checked at most once a minute; TenMon stops new buys if it fails. Near the target any yes/no market is cheap to tip; there the defence is the 30-sample median (16 needed, about 4 minutes), not this check.</Info></small>
+  if (r) return <div className="mx-gate-now" data-state={r.verdict === "WARN" ? "warn" : "holds"}>
+    <small>Gate re-checked {utc(Date.parse(r.at) / 1000).slice(11)} · {r.verdict === "WARN"
+      ? <>thin margin · faking it now costs ~{usd(r.costUsd)}, more than the {number(Math.round(r.vaultTusd * 100) / 100)} {m.collateral} at stake but under 3×; buys stay open, TenMon stops them if faking would pay</>
+      : <>holds · faking it now costs ~{usd(r.costUsd)}, largest safe market {usd(r.safeUsd)} ≥ {number(Math.round(r.vaultTusd * 100) / 100)} {m.collateral} at stake</>} · {r.basis} pool
+      <Info label="Gate re-check sources">Mainnet pool reserves at slot {r.slot} × CoinGecko quote price; trade count from CoinGecko. Basis: {basisText(r)}. Computed estimate (TenMon resolver profile) for the move priced at open ({(r.moveBps / 100).toFixed(0)}%) from today&apos;s price toward the target. Re-checked at most once a minute; TenMon stops new buys when faking would pay (cost below the payout). Near the target any yes/no market is cheap to tip; there the defence is the 30-sample median (16 needed, about 4 minutes), not this check.</Info></small>
   </div>;
   if (m.regateError) return <div className="mx-gate-now" data-state="unknown"><small>{/No applicable scenario/.test(m.regateError)
     ? "Gate re-check: the price is now too far from the target for the gate's cost model, so no cost is shown"
