@@ -1,4 +1,4 @@
-# TenMon
+<h1><img src="apps/web/public/tenmon-logo.png" width="72" height="72" align="middle" alt=""> TenMon</h1>
 
 **Every market trusts a price. TenMon tells you what it costs to fake it.**
 

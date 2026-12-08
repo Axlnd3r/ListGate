@@ -69,13 +69,15 @@ a { color: var(--fg); text-decoration: none; }
 /* ── header ── */
 .top { position: absolute; top: 0; left: 0; right: 0; z-index: 30; display: flex; align-items: stretch; justify-content: space-between; height: 64px; pointer-events: none; }
 .top > * { pointer-events: auto; }
-.logo { display: flex; align-items: center; padding: 0 24px 0 max(24px, calc((100vw - 1280px) / 2 + 24px)); font: 300 26px/1 var(--sans); letter-spacing: 0.08em; color: var(--fg); }
+.logo { display: flex; align-items: center; gap: 8px; padding: 0 24px 0 max(24px, calc((100vw - 1280px) / 2 + 24px)); font: 300 26px/1 var(--sans); letter-spacing: 0.08em; color: var(--fg); }
 .logo.sm { padding: 0; font-size: 20px; }
 .navbox { display: flex; align-items: center; gap: 4px; background: #1f1f1f; padding: 8px 8px 8px 24px; margin-right: max(0px, calc((100vw - 1280px) / 2)); }
 .navbox a:not(.cbtn) { font: 500 12px/1 var(--sans); letter-spacing: 0.02em; text-transform: uppercase; padding: 10px 16px; color: var(--fg); }
 .navbox a:not(.cbtn):hover { color: var(--citrine); }
 .navbox .cbtn { margin-left: 12px; }
 @media (max-width: 900px) { .navbox a.hide-sm { display: none; } .logo { font-size: 22px; } }
+
+@media (max-width: 540px) { .top .logo { padding-inline: 12px; } .top .logo span { display: none; } }
 
 /* ── buttons ── */
 .cbtn { display: inline-flex; align-items: stretch; height: 46px; background: var(--citrine); color: #111; border: 0; padding: 0; cursor: pointer;
