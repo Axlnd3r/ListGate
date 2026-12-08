@@ -128,9 +128,10 @@ export interface ResolutionRecord {
 }
 
 /**
- * TenMon flagged an open market: the gate, re-run on the pool's liquidity now, says faking the resolution costs
- * less than S× what the market can pay out (e.g. the coin was dumped after the market opened). Published as a
- * memo; from then on TenMon builds no new buys for it (sells and claims stay open). Sticky: it is not lifted.
+ * TenMon flagged an open market: the gate, re-run on the pool now, says faking the resolution costs less than what
+ * the market can pay out (verdict FAIL: faking it pays; e.g. the coin was dumped after the market opened).
+ * Published as a memo; from then on TenMon builds no new buys for it (sells and claims stay open). Sticky.
+ * A WARN (cost between 1× and S× the payout) is shown as a warning and never stops buys.
  */
 export interface FlagRecord {
   pda: string;
@@ -192,7 +193,8 @@ export async function registry(force = false): Promise<Registry> {
       // strike in any binary market; they are ignored. v2 measures the move priced at open (see regateMarket).
       const m = kv(memo);
       // Signatures come newest first: overwrite so the earliest flag (when TenMon first saw it) is kept.
-      if (m.pda) flags.set(m.pda, { pda: m.pda, cost: m.cost ?? "0", safe: m.safe ?? "0", vault: m.vault ?? "0", slot: Number(m.slot ?? 0), sig: s.signature, at: s.blockTime ?? null });
+      // Only FAIL stops buys. Flags with verdict=WARN (8 Dec 03:2x UTC, before this rule) are ignored.
+      if (m.pda && m.verdict === "FAIL") flags.set(m.pda, { pda: m.pda, cost: m.cost ?? "0", safe: m.safe ?? "0", vault: m.vault ?? "0", slot: Number(m.slot ?? 0), sig: s.signature, at: s.blockTime ?? null });
     }
   }
   regCache = { t: Date.now(), markets, resolutions, refusals, flags };
@@ -360,7 +362,10 @@ export async function regateMarket(m: { pda: string; pool: string; strike: strin
     safeUsd: pt.verdict.maxSafeUsd.toNumber(), // cost / S, as at creation
     vaultTusd: vault,
     verdict: pt.verdict.verdict,
-    ok: pt.verdict.verdict === "PASS", // cost ≥ S × vault
+    // ok = faking it still costs more than the market pays (PASS, or WARN: between 1× and S×). Buys stop on FAIL
+    // only: markets open with their deposit right at cost / S, so a 10% dip in liquidity would otherwise stop
+    // buys on a market where faking still loses money (PILLY, 8 Dec 03:23 UTC: cost $214 vs 80 tUSD).
+    ok: pt.verdict.verdict !== "FAIL",
     basis,
     trades15m: trades15m!, // non-null: pricedGate throws on unknown activity here
     moveBps: Math.round(k.minus(1).abs().times(10_000).toNumber()),
