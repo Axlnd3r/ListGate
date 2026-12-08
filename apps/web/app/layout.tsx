@@ -9,6 +9,7 @@ const sans = Geist({ subsets: ["latin"], variable: "--font-sans", display: "swap
 const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-mono", display: "swap" });
 
 export const metadata: Metadata = {
+  icons: { icon: "/tenmon-logo.png" },
   title: "TenMon — know what it costs to fake a price",
   description:
     "Every new Solana coin, read from mainnet and priced: the cheapest way to fake its price, PASS / WARN / FAIL, and the largest market it can safely back.",
@@ -19,8 +20,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="en" className={`${sans.variable} ${mono.variable}`}>
       <body>
         <header className="top">
-          <a className="logo" href="/">
-            TENMON
+          <a className="logo" href="/" aria-label="TenMon home">
+            <img src="/tenmon-logo.png" alt="" width="36" height="36" />
+            <span>TENMON</span>
           </a>
           <nav className="navbox">
             <a href="/markets">Markets</a>
@@ -37,7 +39,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <footer className="site">
             <div className="foot-grid">
               <div>
-                <div className="logo sm">TENMON</div>
+                <div className="logo sm">
+                  <img src="/tenmon-logo.png" alt="" width="28" height="28" />
+                  TENMON
+                </div>
                 <p>The gate before a market lists a coin.</p>
               </div>
               <div>
