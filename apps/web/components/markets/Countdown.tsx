@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { MarketCard } from "@/lib/markets-home";
 
-export function Countdown({ market, fixture }: { market: MarketCard; fixture?: boolean }) {
+export function Countdown({ market, fixture, short }: { market: MarketCard; fixture?: boolean; short?: boolean }) {
   const { secondsLeft, end, status } = market;
   const [left, setLeft] = useState(secondsLeft);
   const router = useRouter();
@@ -22,5 +22,6 @@ export function Countdown({ market, fixture }: { market: MarketCard; fixture?: b
     return () => { clearInterval(interval); clearTimeout(refresh); };
   }, [end, status, secondsLeft, fixture, router]);
   if (status !== "open" || left <= 0) return <>Ended</>;
+  if (short) return <>{Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}</>;
   return <>{Math.floor(left / 60)}m {String(left % 60).padStart(2, "0")}s left</>;
 }

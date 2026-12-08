@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { LiveChart } from "@/components/LiveChart";
+import { CoinStrikeChart } from "./CoinStrikeChart";
+import { Info } from "./Info";
 import type { MarketDetail } from "@/lib/markets-home";
 import { pct, tradeStatsUnavailable, utc } from "./format";
 
@@ -28,11 +29,11 @@ function FillChart({ m }: { m: MarketDetail }) {
 }
 
 export function MarketChart({ market }: { market: MarketDetail }) {
-  const [coin, setCoin] = useState(false);
+  const [coin, setCoin] = useState(true);
   return <section className="mx-panel mx-chart-panel"><div className="mx-head"><h2>Price history</h2>
-    <div className="mx-tabs"><button aria-pressed={!coin} onClick={() => setCoin(false)}>YES price</button><button aria-pressed={coin} onClick={() => setCoin(true)}>Coin price</button></div></div>
-    {coin ? <><LiveChart pool={market.pool} bands={[]}/><p className="mx-note"><a href="https://www.coingecko.com/en/api">Data provided by CoinGecko</a></p></> :
-      <><FillChart m={market}/><p className="mx-note">Average fill price of each trade · computed from devnet swaps · approx. Includes team trades.</p></>}
-    <a className="mx-link" href={`/pool/${market.pool}`}>View {market.sym} pool →</a>
+    <div className="mx-tabs"><button aria-pressed={coin} onClick={() => setCoin(true)}>Coin price</button><button aria-pressed={!coin} onClick={() => setCoin(false)}>YES odds</button></div></div>
+    {coin ? <CoinStrikeChart market={market} fixture={market.fixture}/> :
+      <><FillChart m={market}/><small className="mx-source">Devnet fills · approx
+        <Info label="YES odds source">Average fill price of each trade, including team trades. Computed from confirmed devnet swaps. Read {utc(Date.parse(market.at)/1000)}.</Info></small></>}
   </section>;
 }

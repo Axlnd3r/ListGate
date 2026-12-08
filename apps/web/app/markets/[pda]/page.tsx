@@ -3,9 +3,11 @@ import { marketDetail } from "@/lib/markets-home";
 import { PM_AMM_PROGRAM_ID } from "@/lib/markets";
 import { MarketTrade } from "@/components/MarketTrade";
 import { Countdown } from "@/components/markets/Countdown";
+import { CoinAvatar } from "@/components/markets/CoinAvatar";
+import { Info } from "@/components/markets/Info";
 import { MarketChart } from "@/components/markets/MarketChart";
 import { MarketEvidence, TradeHistory } from "@/components/markets/MarketEvidence";
-import { explorer, question, quotePrice, statusText, utc } from "@/components/markets/format";
+import { explorer, number, pct, question, statusText, tradeStatsUnavailable, utc } from "@/components/markets/format";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -24,15 +26,24 @@ export default async function MarketPage({ params }: { params: Promise<{ pda: st
     </section>;
   }
   return <>
-    <header className="mx-stack"><div className="mx-meta"><a href="/markets">← All markets</a><span>{m.sym}</span><span className="mx-status" data-live={!m.fixture && m.status === "open"}>{statusText[m.status]}</span></div>
-      <h1>{question(m)}</h1>
-      <div className="mx-meta"><strong>{m.resolved ? "Outcome" : "YES price"} {quotePrice(m)}</strong><span>Ends {utc(m.end)}</span><Countdown market={m} fixture={m.fixture}/></div>
-      <div className="mx-links"><a href={explorer("address", m.pda)}>Market ↗</a><a href={explorer("address", PM_AMM_PROGRAM_ID.toBase58())}>pm-AMM program ↗</a>
-        <a href={explorer("address",m.collateralMint)}>{m.collateral} mint ↗</a><a href={explorer("tx",m.createdSig)}>Creation memo ↗</a></div>
-      <small>YES price · computed from devnet reserves · approx{"at" in m && typeof m.at === "string" && " · read " + utc(Date.parse(m.at) / 1000)}</small>
+    <header className="mx-market-head">
+      <div className="mx-head mx-context"><a href="/markets">← All markets</a><span>{m.fixture ? "Recorded devnet fixture" : "Solana devnet"}</span></div>
+      <div className="mx-identity"><CoinAvatar image={m.image} symbol={m.sym}/><div>
+        <div className="mx-meta"><strong>{m.sym}</strong><span className="mx-status" data-live={!m.fixture && m.status==="open"}>{statusText[m.status]}</span></div>
+        <h1>{question(m)}</h1></div></div>
+      <dl className="mx-market-stats">
+        <div><dt>{m.resolved ? "Outcome" : "YES %"}</dt><dd>{m.resolved ? m.winner?.toUpperCase() ?? "—" : pct(m.yesPrice)}</dd></div>
+        <div><dt>Ends in</dt><dd><Countdown market={m} fixture={m.fixture} short/></dd></div>
+        <div><dt>Liquidity cap</dt><dd>{number(m.dep)} <small>{m.collateral}</small></dd></div>
+        <div><dt>Cost to fake</dt><dd>${m.cost}</dd></div>
+        <div><dt>Trades</dt><dd>{tradeStatsUnavailable(m) ? "—" : number(m.stats.trades)}</dd></div>
+      </dl>
+      <div className="mx-head mx-head-source"><small>Devnet RPC · {utc(Date.parse(m.at)/1000)}
+        <Info label="Market stats sources">YES price is computed from reserves and rounded. Liquidity cap is the recorded deposit. Cost is estimated at creation{m.createdAt && " · " + utc(m.createdAt)}. Confirmed trades exclude team wallets. Countdown in minutes:seconds. The end time is {utc(m.end)}.</Info></small>
+        <details><summary>Explorer links</summary><div className="mx-links"><a href={explorer("address", m.pda)}>Market ↗</a><a href={explorer("address", PM_AMM_PROGRAM_ID.toBase58())}>pm-AMM program ↗</a>
+          <a href={explorer("address",m.collateralMint)}>{m.collateral} mint ↗</a><a href={explorer("tx",m.createdSig)}>Creation memo ↗</a><a href={`/pool/${m.pool}`}>Coin pool ↗</a></div></details></div>
     </header>
-    {m.fixture && <p className="mx-banner">Recorded devnet fixture · 7 Dec 2026</p>}
-    <div className="mx-detail"><MarketTrade key={m.pda} market={m} fixture={m.fixture}/><MarketChart market={m}/></div>
+    <div className="mx-detail"><MarketChart market={m}/><MarketTrade key={m.pda} market={m} fixture={m.fixture} at={m.at}/></div>
     <MarketEvidence m={m}/><TradeHistory m={m}/>
   </>;
 }

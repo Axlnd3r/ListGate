@@ -4,6 +4,7 @@ import { useState, useRef, useId } from "react";
 import { useRouter } from "next/navigation";
 import type { MarketCard } from "@/lib/markets-home";
 import { explorer, number, pct, utc } from "./markets/format";
+import { Info } from "./markets/Info";
 import { useBurner } from "./markets/useBurner";
 import { useQuote } from "./markets/useQuote";
 import { post, readQuote, type Kind, type Side } from "./markets/ticket-api";
@@ -12,8 +13,8 @@ import type { Quote } from "@/lib/markets";
 const pause = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 
 function QuoteLine({ quote, error, side, valid }: { quote?: Quote; error?: string; side: Side; valid: boolean }) {
-  if (error) return <p className="mx-note" role="status">{side.toUpperCase()} quote unavailable · {error}</p>;
-  if (!quote) return <p className="mx-note">{valid ? `Reading ${side.toUpperCase()} quote…` : "Enter a positive amount."}</p>;
+  if (error) return <div className="mx-note" role="status">{side.toUpperCase()} quote unavailable · {error}</div>;
+  if (!quote) return <div className="mx-note">{valid ? `Reading ${side.toUpperCase()} quote…` : "Enter a positive amount."}</div>;
   const unit = quote.kind === "buy" ? side.toUpperCase() : quote.collateral;
   return <div className="mx-quote">
     <div className="mx-head"><span>Est. received</span><strong>{number(quote.out)} {unit}</strong></div>
@@ -25,7 +26,7 @@ function QuoteLine({ quote, error, side, valid }: { quote?: Quote; error?: strin
 }
 
 type Action = Kind | "claim" | "resolve" | "faucet";
-export function MarketTrade({ market: m, compact = false, fixture = false }: { market: MarketCard; compact?: boolean; fixture?: boolean }) {
+export function MarketTrade({ market: m, compact = false, fixture = false, at }: { market: MarketCard; compact?: boolean; fixture?: boolean; at: string }) {
   const wallet = useBurner(m.pda, fixture);
   const [side, setSide] = useState<Side>("yes");
   const [kind, setKind] = useState<Kind>("buy");
@@ -119,14 +120,16 @@ export function MarketTrade({ market: m, compact = false, fixture = false }: { m
   }
 
   return <section className="mx-ticket" aria-label="Trade ticket">
-    <div className="mx-head"><h2>{compact ? "Quick trade" : "Trade ticket"}</h2><small>Devnet · test dollars ({m.collateral})</small></div>
+    <div className="mx-head"><h2>{compact ? "Quick trade" : "Trade ticket"}</h2><small>Devnet · test dollars ({m.collateral})<Info label="Trade ticket prices and amounts">Side prices are computed from devnet reserves, rounded to cents at {utc(Date.parse(at)/1000)}. Presets set the collateral amount. Quotes include their own expiry.</Info></small></div>
     {open && <>
       {!compact && <>
         <div className="mx-controls">{(["buy", "sell"] as const).map(k => <button disabled={!!phase} aria-pressed={kind === k} onClick={() => setKind(k)} key={k}>{k === "buy" ? "Buy" : "Sell"}</button>)}</div>
-        <div className="mx-controls">{(["yes", "no"] as const).map(s => <button disabled={!!phase} aria-pressed={s === side} onClick={() => setSide(s)} key={s}>{s === side ? "✓ " : ""}{s.toUpperCase()}</button>)}</div>
-        <label htmlFor={id}>Amount ({unit})</label><div className="mx-input">
+        <div className="mx-controls mx-sides">{(["yes", "no"] as const).map(s => <button disabled={!!phase} aria-pressed={s === side} onClick={() => setSide(s)} key={s}>{s === side ? "✓ " : ""}{s.toUpperCase()} <b>{m.yesPrice === null ? "—" : (s === "yes" ? Math.round(m.yesPrice * 100) : 100 - Math.round(m.yesPrice * 100)) + "¢"}</b></button>)}</div>
+        <div className="mx-amount-field"><label htmlFor={id}>Amount ({unit})</label><div className="mx-input">
           <input id={id} disabled={!!phase} inputMode="decimal" value={input} onChange={e => setInput(e.target.value)} />
-          {kind === "sell" && <button disabled={available === undefined || !!phase} onClick={() => setInput(String(available))}>Max</button>}</div>
+          {kind === "sell" && <button disabled={available === undefined || !!phase} onClick={() => setInput(String(available))}>Max</button>}</div></div>
+        {kind === "buy" && <div className="mx-amounts" aria-label="Quick buy amounts">{[1,5,10,25].map(n =>
+          <button key={n} type="button" disabled={!!phase} aria-label={`Set amount to ${n} ${m.collateral}`} onClick={() => setInput(String(n))}>{n}</button>)}</div>}
         <small>Available · {available === undefined ? "Unavailable" : number(available) + " " + unit}</small>
       </>}
       <div className="mx-controls">
@@ -146,7 +149,7 @@ export function MarketTrade({ market: m, compact = false, fixture = false }: { m
       {wallet.balances && <p>{number(wallet.balances.tusd)} {m.collateral} · {number(wallet.balances.yes)} YES · {number(wallet.balances.no)} NO · {number(wallet.balances.sol)} SOL</p>}
       {wallet.at && <small>Devnet RPC · rounded · {utc(wallet.at / 1000)}</small>}
       {!fixture && !wallet.balances && !wallet.error && <small>Reading balances…</small>}
-      {m.collateral === "tUSD" && <button disabled={disabled} onClick={() => act("faucet")}>Get 100 test tUSD</button>}
+      {m.collateral === "tUSD" && <button className="mx-faucet" disabled={disabled} onClick={() => act("faucet")}>Get 100 test tUSD</button>}
     </div>}
     {wallet.error && <small role="status">Burner · {wallet.error}</small>}
     <div role="status" aria-live="polite">{phase ? phase + "…" : message}
