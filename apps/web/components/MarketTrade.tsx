@@ -1,195 +1,157 @@
 "use client";
-// Burner-wallet trading for one TenMon market (DEVNET). The keypair lives in this browser's localStorage
-// and only ever signs devnet transactions that TenMon's server builds; the server relays them.
-import { Keypair, Transaction } from "@solana/web3.js";
+
+import { useState, useRef, useId } from "react";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import type { MarketCard } from "@/lib/markets-home";
+import { explorer, number, pct, utc } from "./markets/format";
+import { useBurner } from "./markets/useBurner";
+import { useQuote } from "./markets/useQuote";
+import { post, readQuote, type Kind, type Side } from "./markets/ticket-api";
+import type { Quote } from "@/lib/markets";
 
-const KEY = "tenmon-burner-v1";
-const ex = (sig: string) => `https://explorer.solana.com/tx/${sig}?cluster=devnet`;
+const pause = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 
-function loadBurner(): Keypair {
-  try {
-    const raw = localStorage.getItem(KEY);
-    if (raw) return Keypair.fromSecretKey(Uint8Array.from(JSON.parse(raw) as number[]));
-  } catch {
-    /* fall through */
-  }
-  const kp = Keypair.generate();
-  try {
-    localStorage.setItem(KEY, JSON.stringify(Array.from(kp.secretKey)));
-  } catch {
-    /* private mode: the wallet lives for this tab only */
-  }
-  return kp;
+function QuoteLine({ quote, error, side, valid }: { quote?: Quote; error?: string; side: Side; valid: boolean }) {
+  if (error) return <p className="mx-note" role="status">{side.toUpperCase()} quote unavailable · {error}</p>;
+  if (!quote) return <p className="mx-note">{valid ? `Reading ${side.toUpperCase()} quote…` : "Enter a positive amount."}</p>;
+  const unit = quote.kind === "buy" ? side.toUpperCase() : quote.collateral;
+  return <div className="mx-quote">
+    <div className="mx-head"><span>Est. received</span><strong>{number(quote.out)} {unit}</strong></div>
+    <div className="mx-head"><span>Minimum at quote</span><span>{number(quote.minOut)} {unit}</span></div>
+    <div className="mx-head"><span>Fee</span><span>{number(quote.fee)} {quote.collateral}</span></div>
+    {quote.yesAfter !== null && <div className="mx-head"><span>YES after buy</span><span>{pct(quote.yesAfter)}</span></div>}
+    <small>Computed · approx · expires {utc(quote.expiresAt).slice(11)}</small>
+  </div>;
 }
 
-/** Live countdown to the market's end; refreshes the server-rendered page when it ends and when resolution opens. */
-export function Countdown({ end, resolved }: { end: number; resolved: boolean }) {
+type Action = Kind | "claim" | "resolve" | "faucet";
+export function MarketTrade({ market: m, compact = false, fixture = false }: { market: MarketCard; compact?: boolean; fixture?: boolean }) {
+  const wallet = useBurner(m.pda, fixture);
+  const [side, setSide] = useState<Side>("yes");
+  const [kind, setKind] = useState<Kind>("buy");
+  const [input, setInput] = useState("1");
+  const [phase, setPhase] = useState("");
+  const [message, setMessage] = useState("");
+  const [signature, setSignature] = useState("");
+  const [revision, setRevision] = useState(0);
+  const [uncertain, setUncertain] = useState(false);
+  const lock = useRef(false);
   const router = useRouter();
-  const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
-  useEffect(() => {
-    if (resolved) return;
-    const t = setInterval(() => setNow(Math.floor(Date.now() / 1000)), 1000);
-    return () => clearInterval(t);
-  }, [resolved]);
-  const left = end - now;
-  const fired = useRef({ end: left <= 0, open: left <= -46 });
-  useEffect(() => {
-    if (resolved) return;
-    if (left <= 0 && !fired.current.end) { fired.current.end = true; router.refresh(); }
-    if (left <= -46 && !fired.current.open) { fired.current.open = true; router.refresh(); }
-  }, [left, resolved, router]);
-  if (resolved || left <= 0) return <>{new Date(end * 1000).toISOString().slice(11, 16)} UTC</>;
-  return <>{Math.floor(left / 60)}m {String(left % 60).padStart(2, "0")}s</>;
-}
+  const id = useId();
+  const open = m.status === "open";
+  const valid = Number.isFinite(Number(input)) && Number(input) > 0;
+  const selected = useQuote(m.pda, kind, side, input, open && !phase, revision);
+  const other = useQuote(m.pda, "buy", "no", input, open && compact && !phase, revision);
+  const disabled = !!phase || fixture || !wallet.owner || uncertain;
+  const unit = kind === "buy" ? m.collateral : side.toUpperCase();
+  const available = wallet.balances?.[kind === "buy" ? "tusd" : side];
+  const url = `/api/markets/${m.pda}`;
 
-interface Bal {
-  sol: number;
-  tusd: number;
-  yes: number;
-  no: number;
-}
-
-export function MarketTrade({ pda, open, ended, resolved, winner }: { pda: string; open: boolean; ended: boolean; resolved: boolean; winner: "yes" | "no" | null }) {
-  const [kp, setKp] = useState<Keypair | null>(null);
-  const [bal, setBal] = useState<Bal | null>(null);
-  const [amount, setAmount] = useState("10");
-  const [busy, setBusy] = useState<string | null>(null);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string; sig?: string } | null>(null);
-  const router = useRouter();
-
-  useEffect(() => setKp(loadBurner()), []);
-  const owner = kp?.publicKey.toBase58() ?? "";
-
-  const refresh = useCallback(async () => {
-    if (!owner) return;
+  async function act(action: Action, outcome: Side = side) {
+    if (lock.current || disabled) return;
+    lock.current = true;
+    setMessage(""); setSignature(""); setPhase("Preparing");
+    let submitted = false;
     try {
-      const r = await fetch(`/api/wallet?owner=${owner}&pda=${pda}`, { cache: "no-store" });
-      if (r.ok) setBal((await r.json()) as Bal);
-    } catch {
-      /* keep */
-    }
-  }, [owner, pda]);
-  useEffect(() => {
-    void refresh();
-    const t = setInterval(refresh, 15_000);
-    return () => clearInterval(t);
-  }, [refresh]);
-
-  async function call(label: string, fn: () => Promise<{ text: string; sig?: string }>) {
-    setBusy(label);
-    setMsg(null);
-    try {
-      const r = await fn();
-      setMsg({ ok: true, ...r });
-      await refresh();
-      router.refresh(); // re-read the market: the YES price moves after a trade
-    } catch (e) {
-      setMsg({ ok: false, text: (e as Error).message });
+      if (action === "resolve") {
+        const { resolution } = await post<{resolution: {sig: string; outcome: string}}>(url, { action });
+        setSignature(resolution.sig); setMessage("Resolved " + resolution.outcome.toUpperCase());
+      } else if (action === "faucet") {
+        setPhase("Funding");
+        const result = await wallet.fund();
+        setSignature(result.signature); setMessage("Funding confirmed.");
+      } else {
+        let before = await wallet.refresh();
+        const amount = Number(input);
+        if (action === "buy" && before.tusd < amount && compact && m.collateral === "tUSD") {
+          setPhase("Funding");
+          await wallet.fund();
+          const deadline = Date.now() + 30_000;
+          while (before.tusd < amount && Date.now() < deadline) {
+            await pause(2000);
+            before = await wallet.refresh();
+          }
+        }
+        const shown = outcome === side ? selected?.quote : other?.quote;
+        if (action !== "claim") {
+          if (!valid) throw new Error("Enter a positive amount.");
+          if (amount > (action === "buy" ? before.tusd : before[outcome])) throw new Error("Available balance is below the requested amount.");
+          setPhase("Refreshing quote");
+          const fresh = await readQuote(m.pda, action, outcome, input);
+          if (!shown || fresh.out < shown.minOut) throw new Error("Quote changed. Review the refreshed price before trading.");
+        }
+        setPhase("Signing");
+        const built = await post<{tx: string; quote?: number}>(url, { action, owner: wallet.owner, ...(action === "claim" ? {} : { side: outcome, amount }) });
+        if (action !== "claim" && (built.quote === undefined || !shown || built.quote < shown.minOut)) {
+          throw new Error("Transaction estimate changed. Review the refreshed quote.");
+        }
+        const tx = wallet.sign(built.tx);
+        setPhase("Confirming");
+        submitted = true;
+        const result = await post<{signature: string}>("/api/wallet", { action: "send", tx });
+        if (!result.signature) throw new Error("Confirmation signature unavailable.");
+        submitted = false;
+        setSignature(result.signature);
+        setMessage("Confirmed. Refreshing balances…");
+        try {
+          const after = await wallet.refresh();
+          const diffs = (["tusd", "yes", "no"] as const).filter(k => after[k] !== before[k]).map(k => {
+            const delta = after[k] - before[k];
+            return (delta > 0 ? "+" : "") + number(delta) + " " + (k === "tusd" ? m.collateral : k.toUpperCase());
+          });
+          setMessage(diffs.length ? "Confirmed · " + diffs.join(" / ") : "Confirmed. Balance change pending.");
+        } catch { setMessage("Confirmed. Balance update unavailable."); }
+      }
+      if (action === "faucet") await wallet.refresh().catch(() => {});
+      router.refresh();
+    } catch (err) {
+      const reason = (err as Error).message;
+      if (submitted) {
+        setUncertain(true);
+        setMessage("Confirmation unknown · " + reason + " · Check the burner’s transaction history before trading again.");
+        await wallet.refresh().catch(() => {});
+        router.refresh();
+      } else setMessage(reason);
     } finally {
-      setBusy(null);
+      lock.current = false;
+      setPhase(""); setRevision(v => v + 1);
     }
   }
 
-  async function post(url: string, body: unknown) {
-    const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-    const j = (await r.json()) as Record<string, unknown>;
-    if (!r.ok) throw new Error(String(j.error ?? r.status));
-    return j;
-  }
-
-  async function signAndSend(b64: string): Promise<string> {
-    // Browsers have no global Buffer: decode with atob; web3.js returns its own Buffer from serialize().
-    const tx = Transaction.from(Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0)));
-    tx.partialSign(kp!);
-    const j = await post("/api/wallet", { action: "send", tx: tx.serialize().toString("base64") });
-    return String(j.signature);
-  }
-
-  const faucet = () =>
-    call("faucet", async () => {
-      const j = await post("/api/wallet", { action: "faucet", owner });
-      return { text: `Received ${j.tusd} tUSD${Number(j.sol) ? ` and ${j.sol} SOL for fees` : ""}.`, sig: String(j.signature) };
-    });
-
-  const trade = (side: "yes" | "no") =>
-    call(side, async () => {
-      const amt = Number(amount);
-      const j = await post(`/api/markets/${pda}`, { action: "trade", owner, side, amount: amt });
-      const sig = await signAndSend(String(j.tx));
-      return { text: `Bought about ${Number(j.quote).toFixed(2)} ${side.toUpperCase()} for ${amt} tUSD.`, sig };
-    });
-
-  const claim = () =>
-    call("claim", async () => {
-      const j = await post(`/api/markets/${pda}`, { action: "claim", owner });
-      return { text: "Winnings claimed.", sig: await signAndSend(String(j.tx)) };
-    });
-
-  const resolve = () =>
-    call("resolve", async () => {
-      const j = (await post(`/api/markets/${pda}`, { action: "resolve" })) as { resolution: { outcome: string; median: string; sig: string } };
-      return { text: `Resolved ${j.resolution.outcome.toUpperCase()}: median $${j.resolution.median} over 30 samples.`, sig: j.resolution.sig };
-    });
-
-  const noFunds = (bal?.tusd ?? 0) < Number(amount || 0);
-
-  return (
-    <div className="mt">
-      <div className="mt-wallet">
-        <div>
-          <div className="label sm muted">Your burner wallet · devnet</div>
-          <div className="mono xs" title={owner}>{owner ? `${owner.slice(0, 6)}…${owner.slice(-6)}` : "…"}</div>
-        </div>
-        <div className="mt-bal">
-          <span>{bal ? bal.tusd.toFixed(2) : "…"} <em>tUSD</em></span>
-          <span>{bal ? bal.yes.toFixed(2) : "…"} <em>YES</em></span>
-          <span>{bal ? bal.no.toFixed(2) : "…"} <em>NO</em></span>
-        </div>
-        <button className="btn ghost" onClick={faucet} disabled={!!busy || !owner}>
-          {busy === "faucet" ? "Sending…" : "Get 100 test tUSD"}
-        </button>
+  return <section className="mx-ticket" aria-label="Trade ticket">
+    <div className="mx-head"><h2>{compact ? "Quick trade" : "Trade ticket"}</h2><small>Devnet · test dollars ({m.collateral})</small></div>
+    {open && <>
+      {!compact && <>
+        <div className="mx-controls">{(["buy", "sell"] as const).map(k => <button disabled={!!phase} aria-pressed={kind === k} onClick={() => setKind(k)} key={k}>{k === "buy" ? "Buy" : "Sell"}</button>)}</div>
+        <div className="mx-controls">{(["yes", "no"] as const).map(s => <button disabled={!!phase} aria-pressed={s === side} onClick={() => setSide(s)} key={s}>{s === side ? "✓ " : ""}{s.toUpperCase()}</button>)}</div>
+        <label htmlFor={id}>Amount ({unit})</label><div className="mx-input">
+          <input id={id} disabled={!!phase} inputMode="decimal" value={input} onChange={e => setInput(e.target.value)} />
+          {kind === "sell" && <button disabled={available === undefined || !!phase} onClick={() => setInput(String(available))}>Max</button>}</div>
+        <small>Available · {available === undefined ? "Unavailable" : number(available) + " " + unit}</small>
+      </>}
+      <div className="mx-controls">
+        <button className="mx-primary" disabled={disabled || !valid || !selected?.quote} onClick={() => act(kind, side)}>{compact ? "Buy YES" : (kind === "buy" ? "Buy " : "Sell ") + side.toUpperCase()}{compact && ` · 1 ${m.collateral}`}</button>
+        {compact && <button disabled={disabled || !other?.quote} onClick={() => act("buy", "no")}>Buy NO · 1 {m.collateral}</button>}
       </div>
-
-      {open ? (
-        <div className="mt-trade">
-          <label className="label sm muted" htmlFor="amt">Amount (tUSD)</label>
-          <div className="mt-row">
-            <input id="amt" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))} inputMode="decimal" />
-            <button className="yesb" onClick={() => trade("yes")} disabled={!!busy || noFunds}>{busy === "yes" ? "Buying…" : "Buy YES"}</button>
-            <button className="nob" onClick={() => trade("no")} disabled={!!busy || noFunds}>{busy === "no" ? "Buying…" : "Buy NO"}</button>
-          </div>
-          {noFunds ? <p className="xs muted">Get test tUSD first. It is free and has no value.</p> : null}
-        </div>
-      ) : null}
-
-      {ended && !resolved ? (
-        <div className="mt-trade">
-          <p className="small fg2" style={{ marginTop: 0 }}>The market has ended. Anyone can ask TenMon to resolve it: the median of the coin&apos;s price at 30 times, 15 s apart, before the end.</p>
-          <button className="cbtn-lite" onClick={resolve} disabled={!!busy}>{busy === "resolve" ? "Resolving…" : "Resolve with TenMon"}</button>
-        </div>
-      ) : null}
-
-      {resolved ? (
-        <div className="mt-trade">
-          <p className="small fg2" style={{ marginTop: 0 }}>Resolved <b>{winner ? winner.toUpperCase() : "?"}</b>. Winning tokens redeem for 1 tUSD each.</p>
-          <button className="cbtn-lite" onClick={claim} disabled={!!busy || !bal || (winner === "yes" ? bal.yes : bal.no) <= 0}>
-            {busy === "claim" ? "Claiming…" : "Claim winnings"}
-          </button>
-        </div>
-      ) : null}
-
-      {msg ? (
-        <p className={`mt-msg ${msg.ok ? "ok" : "bad"}`}>
-          {msg.text}{" "}
-          {msg.sig ? (
-            <a href={ex(msg.sig)} target="_blank" rel="noreferrer">
-              view tx
-            </a>
-          ) : null}
-        </p>
-      ) : null}
+      <div className={compact ? "mx-quote-pair" : ""}><QuoteLine {...selected} side={side} valid={valid}/>
+        {compact && <QuoteLine {...other} side="no" valid={true}/>}</div>
+      {(selected?.error || other?.error) && <button onClick={() => setRevision(v => v + 1)}>Refresh quote</button>}
+    </>}
+    {m.status === "awaiting" && <><p>The keeper can resolve this market 45 s after expiry.</p><button disabled={disabled} onClick={() => act("resolve")}>Resolve with TenMon</button></>}
+    {m.resolved && <><p>Resolved · {m.winner?.toUpperCase() ?? "Outcome unavailable"}</p>
+      {m.winner && wallet.balances && (wallet.balances[m.winner] > 0 ? <button className="mx-primary" disabled={disabled} onClick={() => act("claim")}>Claim winnings</button> : <small>No winning tokens in this burner.</small>)}</>}
+    {fixture && <small>Recorded snapshot · trading disabled</small>}
+    {!compact && <div className="mx-wallet"><strong>Burner wallet</strong>
+      {wallet.owner && <a href={explorer("address", wallet.owner)}>{wallet.owner} ↗</a>}
+      {wallet.balances && <p>{number(wallet.balances.tusd)} {m.collateral} · {number(wallet.balances.yes)} YES · {number(wallet.balances.no)} NO · {number(wallet.balances.sol)} SOL</p>}
+      {wallet.at && <small>Devnet RPC · rounded · {utc(wallet.at / 1000)}</small>}
+      {!fixture && !wallet.balances && !wallet.error && <small>Reading balances…</small>}
+      {m.collateral === "tUSD" && <button disabled={disabled} onClick={() => act("faucet")}>Get 100 test tUSD</button>}
+    </div>}
+    {wallet.error && <small role="status">Burner · {wallet.error}</small>}
+    <div role="status" aria-live="polite">{phase ? phase + "…" : message}
+      {signature && <a className="mx-link" href={explorer("tx", signature)}> View transaction ↗</a>}
+      {uncertain && <a className="mx-link" href={explorer("address", wallet.owner)}> Burner history ↗</a>}
     </div>
-  );
+  </section>;
 }
