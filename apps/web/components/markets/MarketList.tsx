@@ -5,7 +5,7 @@ import type { MarketCard, MarketsHome, MarketStatus } from "@/lib/markets-home";
 import { CoinAvatar } from "./CoinAvatar";
 import { Countdown } from "./Countdown";
 import { Info } from "./Info";
-import { buysPaused, number, pct, question, statusText, tradeStatsUnavailable, utc } from "./format";
+import { buysPaused, number, pct, question, short, statusText, tradeStatsUnavailable, utc } from "./format";
 
 function Probability({ market: m }: { market: MarketCard }) {
   const yes = m.resolved ? (m.winner === "yes" ? 1 : m.winner === "no" ? 0 : null) : m.yesPrice;
@@ -24,7 +24,7 @@ export function MarketList({ markets, at, fixture }: Pick<MarketsHome, "markets"
         <button key={s} aria-pressed={s === filter} onClick={() => setFilter(s)}>{s === "all" ? "All" : statusText[s]}</button>)}</div>
     </div>
     <div className="mx-market-grid">{rows.map(m => <a key={m.pda} className="mx-market-card" href={`/markets/${m.pda}`}>
-      <div className="mx-head"><div className="mx-card-symbol"><CoinAvatar image={m.image} symbol={m.sym}/><strong>{m.sym}</strong></div>{m.status === "open" && buysPaused(m)
+      <div className="mx-head"><div className="mx-card-symbol"><CoinAvatar image={m.image} symbol={m.sym}/><strong>{m.sym}</strong><small className="mx-pool">pool {short(m.pool)}</small></div>{m.status === "open" && buysPaused(m)
         ? <span className="mx-status" data-alert="true" title="The gate fails at today's liquidity; new buys are stopped">Gate fails · buys stopped</span>
         : <span className="mx-status" data-live={m.status === "open" && !fixture}>{statusText[m.status]}</span>}</div>
       <h3>{question(m)}</h3>

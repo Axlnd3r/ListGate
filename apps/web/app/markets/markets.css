@@ -205,3 +205,4 @@
 .mx-paused { color: var(--citrine); }
 @media (max-width: 640px) { .mx-gate-nums { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .mx-input button { white-space: nowrap; }
+.mx-pool { font-size: 11px; color: #9d9d9d; margin-left: 8px; }

@@ -32,6 +32,15 @@ export interface CgPool {
   imageUrl?: string | null;
   createdAt?: string | null;
   change24hPct?: number | null; // CoinGecko price_change_percentage.h24
+  trades15m?: number | null; // CoinGecko transactions.m15 buys + sells (null when absent)
+  trades1h?: number | null; // CoinGecko transactions.h1 buys + sells (null when absent)
+}
+
+/** buys + sells from CoinGecko's `transactions.<window>`; null when the field is missing or not a number. */
+function tradeCount(a: Record<string, unknown>, window: "m15" | "h1"): number | null {
+  const t = (a.transactions as Record<string, { buys?: unknown; sells?: unknown } | undefined> | undefined)?.[window];
+  const n = Number(t?.buys) + Number(t?.sells);
+  return t && Number.isFinite(n) ? n : null;
 }
 
 export interface CoinGeckoClient {
@@ -165,6 +174,8 @@ export function createCoinGeckoClient(opts: {
         const v = pc?.h24 == null ? NaN : Number(pc.h24);
         return Number.isFinite(v) ? v : null;
       })(),
+      trades15m: tradeCount(a, "m15"),
+      trades1h: tradeCount(a, "h1"),
     };
   }
 

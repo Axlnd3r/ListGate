@@ -165,7 +165,7 @@ export async function marketsHome(): Promise<MarketsHome> {
       ...t,
       collateral: collaterals.length === 1 ? collaterals[0]! : collaterals.join(" + ") || "tUSD",
       ...(stats.some((x) => x.error) ? { partial: true as const } : {}),
-      counted: "Confirmed pm-AMM swaps on TenMon markets (buys and sells; not faucets, deposits, claims or keeper actions), excluding the team's test wallets. Fees are pm-AMM's 2%.",
+      counted: "Confirmed pm-AMM swaps on TenMon markets (buys and sells; not faucets, deposits, claims or keeper actions), excluding the team's test wallets. Fees are pm-AMM's 2%. Traders = distinct wallets; a burner wallet is free to create, so one person can appear as several.",
     },
     featured,
     coins: (board?.rows ?? []).slice(0, 24).map((r) => coinOf(r, open)),
