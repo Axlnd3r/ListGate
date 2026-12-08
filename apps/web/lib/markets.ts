@@ -10,6 +10,7 @@
 // Mainnet is never written. All amounts here are devnet test units.
 import "server-only";
 import { createHash } from "node:crypto";
+import { after } from "next/server";
 import { AnchorProvider, BN } from "@anchor-lang/core";
 import { PROTOCOL_DAO, PmAmmClient } from "@pm-amm/sdk";
 import { capitalPhi, fromRaw, i80f48ToNumber, phi, priceFromReserves, estimateSwapOutput } from "@pm-amm/sdk/math";
@@ -123,6 +124,21 @@ export interface ResolutionRecord {
   sig: string;
 }
 
+/**
+ * TenMon flagged an open market: the gate, re-run on the pool's liquidity now, says faking the resolution costs
+ * less than S× what the market can pay out (e.g. the coin was dumped after the market opened). Published as a
+ * memo; from then on TenMon builds no new buys for it (sells and claims stay open). Sticky: it is not lifted.
+ */
+export interface FlagRecord {
+  pda: string;
+  cost: string; // cost to fake the resolution at the re-check, USD (headline)
+  safe: string; // cost / S
+  vault: string; // what the market could pay out then, tUSD
+  slot: number; // mainnet slot of the pool read
+  sig: string;
+  at: number | null;
+}
+
 function kv(text: string): Record<string, string> {
   const out: Record<string, string> = {};
   for (const part of text.split(/\s+/)) {
@@ -136,6 +152,7 @@ interface Registry {
   markets: MarketRecord[];
   resolutions: Map<string, ResolutionRecord>;
   refusals: RefusalRecord[];
+  flags: Map<string, FlagRecord>;
 }
 let regCache: (Registry & { t: number }) | null = null;
 
@@ -145,6 +162,7 @@ export async function registry(force = false): Promise<Registry> {
   const markets: MarketRecord[] = [];
   const resolutions = new Map<string, ResolutionRecord>();
   const refusals: RefusalRecord[] = [];
+  const flags = new Map<string, FlagRecord>();
   for (const s of sigs) {
     if (s.err || !s.memo) continue;
     const memo = s.memo.replace(/^\[\d+\]\s*/, "");
@@ -164,9 +182,13 @@ export async function registry(force = false): Promise<Registry> {
       if (m.pda && !resolutions.has(m.pda)) {
         resolutions.set(m.pda, { pda: m.pda, median: m.median ?? "", strike: m.strike ?? "", outcome: m.outcome === "yes" ? "yes" : "no", n: Number(m.n ?? 0), samplesHash: m.samples ?? "", sig: s.signature });
       }
+    } else if (memo.startsWith("tenmon:flag:v1 ")) {
+      const m = kv(memo);
+      // Signatures come newest first: overwrite so the earliest flag (when TenMon first saw it) is kept.
+      if (m.pda) flags.set(m.pda, { pda: m.pda, cost: m.cost ?? "0", safe: m.safe ?? "0", vault: m.vault ?? "0", slot: Number(m.slot ?? 0), sig: s.signature, at: s.blockTime ?? null });
     }
   }
-  regCache = { t: Date.now(), markets, resolutions, refusals };
+  regCache = { t: Date.now(), markets, resolutions, refusals, flags };
   return regCache;
 }
 
@@ -184,6 +206,7 @@ export interface MarketView extends MarketRecord {
   collateralMint: string;
   collateral: string; // "tUSD" | "mUSDC"
   resolution: ResolutionRecord | null;
+  flag: FlagRecord | null; // TenMon's re-check found the market unsafe (no new buys)
 }
 
 /** The on-chain market name is a fixed byte array (UTF-8, zero-padded), not a string. */
@@ -211,7 +234,7 @@ function stateOf(acc: Awaited<ReturnType<PmAmmClient["fetchMarket"]>>, now: numb
   return { endTs, lEff, x, y, price, winner, resolved: Boolean(acc.resolved), yesMint: acc.yesMint.toBase58(), noMint: acc.noMint.toBase58(), collateralMint: acc.collateralMint.toBase58(), name: decodeName(acc.name) };
 }
 
-export async function marketViews(records: MarketRecord[], resolutions: Map<string, ResolutionRecord>): Promise<MarketView[]> {
+export async function marketViews(records: MarketRecord[], resolutions: Map<string, ResolutionRecord>, flags: Map<string, FlagRecord> = new Map()): Promise<MarketView[]> {
   if (records.length === 0) return [];
   const c = pm();
   const conn = devnet();
@@ -235,6 +258,7 @@ export async function marketViews(records: MarketRecord[], resolutions: Map<stri
       collateralMint: s?.collateralMint ?? TUSD_MINT.toBase58(),
       collateral: collateralSymbol(s?.collateralMint ?? TUSD_MINT.toBase58()),
       resolution: resolutions.get(r.pda) ?? null,
+      flag: flags.get(r.pda) ?? null,
     };
   });
 }
@@ -243,7 +267,112 @@ export async function getMarket(pda: string): Promise<MarketView | null> {
   const reg = await registry();
   const rec = reg.markets.find((m) => m.pda === pda);
   if (!rec) return null;
-  return (await marketViews([rec], reg.resolutions))[0] ?? null;
+  return (await marketViews([rec], reg.resolutions, reg.flags))[0] ?? null;
+}
+
+// ── live re-check: the gate again, on the pool's liquidity now ──
+
+/**
+ * The gate re-run for an open market at today's liquidity (mainnet read-only). The market was sized so faking
+ * its resolution cost ≥ S× the payout at creation; liquidity can leave afterwards (a dev dump drains the pool),
+ * so TenMon checks again. ok = cost now / S ≥ what the market can pay out now (its vault).
+ */
+export interface Regate {
+  at: string; // ISO time of the read
+  slot: number; // mainnet slot of the pool read
+  coinUsd: number; // the coin's price now (approx, reserves × quote price)
+  costUsd: number; // cost to fake the resolution now (headline scenario, resolver profile), computed estimate
+  safeUsd: number; // costUsd / S
+  vaultTusd: number; // what the market can pay out now
+  verdict: "PASS" | "WARN" | "FAIL";
+  ok: boolean;
+}
+
+const REGATE_TTL_MS = 60_000;
+const regateCache = new Map<string, { until: number; value: Regate }>();
+
+export async function regateMarket(m: { pda: string; pool: string; strike: string; vaultTusd: number | null }): Promise<Regate> {
+  const hit = regateCache.get(m.pda);
+  if (hit && hit.until > Date.now()) return hit.value;
+  const vault = m.vaultTusd ?? 0;
+  const strike = new D(m.strike);
+  const stakeFor = (s: InstanceType<typeof D>) => ({ kind: "pm" as const, vaultUsd: String(vault), strikeUsd: s.toFixed() });
+  // First read treats the strike as a pool-base price (right for coin/SOL pools). For SOL/coin pools the coin
+  // is the quote: a coin move ×k is a base move ×1/k (same mapping as createGatedMarket), so read again.
+  let gate = await buildGateReport({ pool: m.pool, profile: "RESOLVER_MEDIAN", stake: stakeFor(strike) }, deps());
+  const pp = gate.report.input.pool;
+  const baseSpotUsd = pp.quoteReserve.value.div(pp.baseReserve.value).times(pp.quoteUsd.value);
+  let coinSpot = baseSpotUsd;
+  if (coinIsQuote(pp.baseMint, pp.quoteMint)) {
+    coinSpot = pp.baseReserve.value.div(pp.quoteReserve.value).times((await deps().cg.tokenPriceUsd(pp.baseMint)).value);
+    gate = await buildGateReport({ pool: m.pool, profile: "RESOLVER_MEDIAN", stake: stakeFor(baseSpotUsd.div(strike.div(coinSpot))) }, deps());
+  }
+  const pt = gate.report.perTarget[0]!;
+  const value: Regate = {
+    at: new Date().toISOString(),
+    slot: gate.report.input.pool.slot,
+    coinUsd: coinSpot.toNumber(),
+    costUsd: pt.range.headline.costUsd!.toNumber(),
+    safeUsd: pt.verdict.maxSafeUsd.toNumber(), // cost / S, as at creation
+    vaultTusd: vault,
+    verdict: pt.verdict.verdict,
+    ok: pt.verdict.verdict === "PASS", // cost ≥ S × vault
+  };
+  regateCache.set(m.pda, { until: Date.now() + REGATE_TTL_MS, value });
+  return value;
+}
+
+const flagging = new Set<string>(); // pdas whose flag memo this instance is sending
+
+/** Flag a market once per instance; safe to call from the keeper and from a refused buy. */
+export async function flagMarket(pda: string, r: Regate): Promise<string | null> {
+  if (flagging.has(pda)) return null;
+  flagging.add(pda);
+  try {
+    if ((await registry(true)).flags.has(pda)) return null;
+    return await publishFlag(pda, r);
+  } finally {
+    flagging.delete(pda);
+  }
+}
+
+/** USD for memos and messages: cents from $1, three significant digits below (a drained pool costs fractions of a cent). */
+const usdText = (n: number) => (n >= 1 ? n.toFixed(2) : n.toPrecision(3));
+
+function pausedMessage(costUsd: string, safeUsd: string, vault: string): string {
+  return `TenMon stopped new buys on this market: re-checked now, faking its resolution costs about $${costUsd} (estimate), so the largest safe market is $${safeUsd}, below the ${vault} tUSD it can pay out. Sells and claims stay open.`;
+}
+
+/** Buys stop once a market is flagged (memo) or its live re-check fails. A failed read alone never blocks. */
+async function assertBuysAllowed(pda: string): Promise<void> {
+  const reg = await registry();
+  const rec = reg.markets.find((r) => r.pda === pda);
+  if (!rec) return;
+  const flag = reg.flags.get(pda);
+  if (flag) throw new RangeError(pausedMessage(flag.cost, flag.safe, flag.vault));
+  let r: Regate;
+  try {
+    const bal = await devnet().getTokenAccountBalance(pm().marketVault(new PublicKey(pda)), "confirmed");
+    r = await regateMarket({ ...rec, vaultTusd: bal.value.uiAmount ?? null });
+  } catch {
+    return; // the keeper re-checks on its next run
+  }
+  if (!r.ok) {
+    try {
+      after(() => flagMarket(pda, r).then(() => undefined, () => undefined));
+    } catch {
+      /* outside a request scope */
+    }
+    throw new RangeError(pausedMessage(usdText(r.costUsd), usdText(r.safeUsd), r.vaultTusd.toFixed(2)));
+  }
+}
+
+/** Publish a flag memo for a market the re-check found unsafe (a fee, no rent). */
+export async function publishFlag(pda: string, r: Regate): Promise<string> {
+  const memo = `tenmon:flag:v1 pda=${pda} cost=${usdText(r.costUsd)} safe=${usdText(r.safeUsd)} vault=${r.vaultTusd.toFixed(2)} verdict=${r.verdict} slot=${r.slot}`;
+  const sig = await sendAsPublisher([memoIx(memo, publisher().publicKey)]);
+  regCache = null;
+  return sig;
 }
 
 // ── create (gated) ──
@@ -355,6 +484,7 @@ export async function buildTradeTx(ownerB58: string, pda: string, side: "yes" | 
   if (acc.resolved) throw new RangeError("Market is resolved.");
   const now = Math.floor(Date.now() / 1000);
   if (Number(acc.endTs.toString()) <= now) throw new RangeError("Market has ended.");
+  await assertBuysAllowed(pda);
   const s = stateOf(acc, now)!;
   const rawIn = Math.floor(amountTusd * 10 ** TUSD_DECIMALS);
   const est = estimateSwapOutput(s.x, s.y, s.lEff, rawIn * (1 - SWAP_FEE), side);

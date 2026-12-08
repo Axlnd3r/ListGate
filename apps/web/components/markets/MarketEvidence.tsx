@@ -1,24 +1,37 @@
 import type { MarketDetail } from "@/lib/markets-home";
+import { Info } from "./Info";
 import { explorer, number, pct, short, tradeStatsUnavailable, utc } from "./format";
+
+function EvidenceRow({ label, value, source }: { label: string; value: string; source: string }) {
+  return <div><dt>{label}</dt><dd>{value} <Info label={label + " source"}>{source}</Info></dd></div>;
+}
 
 export function MarketEvidence({ m }: { m: MarketDetail }) {
   const r = m.resolution;
+  const read = utc(Date.parse(m.at)/1000);
+  const created = m.createdAt ? utc(m.createdAt) : "creation time unavailable";
+  const estimate = "Computed estimate at creation · " + created;
+  const memo = "Devnet resolution memo · recorded value · read " + read;
   return <div className="mx-pair">
     <section className="mx-panel"><h2>Sized by the gate</h2>
-      <dl className="mx-ledger"><div><dt>Cost to fake at creation</dt><dd>${m.cost}</dd></div>
-        <div><dt>Largest safe market (cost ÷ 3)</dt><dd>${m.safe}</dd></div>
-        <div><dt>Opening deposit</dt><dd>{number(m.dep)} {m.collateral}</dd></div>
-        <div><dt>Vault at read</dt><dd>{m.vaultTusd === null ? "Unavailable" : number(m.vaultTusd) + " " + m.collateral}</dd></div>
-        <div><dt>Gate hash</dt><dd>{m.hash || "Unavailable"}</dd></div></dl>
-      <p className="mx-note">Cost and cap · computed estimates at creation{m.createdAt && " · " + utc(m.createdAt)}. Deposit and vault · devnet RPC.</p>
+      <dl className="mx-ledger">
+        <EvidenceRow label="Cost to fake" value={"$" + m.cost} source={estimate}/>
+        <EvidenceRow label="Largest safe market" value={"$" + m.safe} source={estimate + ". Cost divided by three."}/>
+        <EvidenceRow label="Opening deposit" value={number(m.dep) + " " + m.collateral} source={"Devnet creation memo · recorded amount · " + created}/>
+        <EvidenceRow label="Vault at read" value={m.vaultTusd === null ? "Unavailable" : number(m.vaultTusd) + " " + m.collateral} source={"Devnet RPC · rounded for display · " + read}/>
+        <EvidenceRow label="Gate hash" value={m.hash || "Unavailable"} source={"Devnet creation memo · exact stored digest · " + created}/>
+      </dl><small className="mx-source">Devnet RPC · read {read}</small>
     </section>
     <section className="mx-panel"><h2>Resolution evidence</h2>
-      <dl className="mx-ledger"><div><dt>Strike</dt><dd>${r?.strike || m.strike}</dd></div>
-        {r && <><div><dt>Median</dt><dd>${r.median}</dd></div><div><dt>Samples</dt><dd>{r.n}</dd></div>
-          <div><dt>Outcome</dt><dd>{r.outcome.toUpperCase()}</dd></div><div><dt>sha256 prefix</dt><dd>{r.samplesHash || "Unavailable"}</dd></div></>}
-        <div><dt>Sample spacing</dt><dd>15 s</dd></div></dl>
-      {r ? <a className="mx-link" href={explorer("tx",r.sig)}>Resolution memo on devnet ↗</a> :
-        <p className="mx-note">{m.resolved ? "Resolution memo unavailable in this read." : "Waiting for the keeper’s resolution memo."}</p>}
+      <dl className="mx-ledger">
+        <EvidenceRow label="Strike" value={"$" + (r?.strike || m.strike)} source={r ? memo : "Devnet creation memo · recorded strike · " + created}/>
+        {r && <><EvidenceRow label="Median" value={"$" + r.median} source={memo + ". Computed from CoinGecko candle closes."}/>
+          <EvidenceRow label="Samples" value={String(r.n)} source={memo}/>
+          <EvidenceRow label="Outcome" value={r.outcome.toUpperCase()} source={memo}/>
+          <EvidenceRow label="sha256 prefix" value={r.samplesHash || "Unavailable"} source={memo}/></>}
+        <EvidenceRow label="Sample spacing" value="15 s" source={"Resolver configuration · exact interval for this market ending " + utc(m.end)}/>
+      </dl>
+      <small className="mx-source">{r ? <a href={explorer("tx",r.sig)}>Resolution memo ↗</a> : m.resolved ? "Memo unavailable" : "Awaiting resolution memo"} · Devnet RPC · {read}</small>
     </section></div>;
 }
 
