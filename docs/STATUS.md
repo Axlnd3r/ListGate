@@ -17,7 +17,10 @@ Planned submission **8 Dec 12:00 UTC** (19:00 WIB); hard close 21:00 UTC. **Go/n
 | 9 | TenMon Markets on pm-AMM (devnet) | Claude | DONE on `w/claude/sprint` (5566116, ff842c4): gated create, burner trade, median resolve, claim, all verified on devnet and in the browser UI. Live after the PR is merged |
 | 9a | V-06 pm-AMM SDK spike (parallel check) | astra | Not needed any more (Markets verified end to end by Claude); Claude recommends not rerunning it |
 | 9b | Markets data layer: traction from chain, live coins, sell + quotes, keeper, refusals, fixture mode | Claude | DONE on `w/claude/sprint` (772c995, d321e33); sell matched devnet to 0.00002 tUSD; keeper opened its first market |
-| 9c | T-18 Markets UI (Rarible structure, TenMon red) | astra | APPROVED 2026-12-08 01:40 UTC after fixes round 1 (b1b8492): Claude rerun on main+T-18: typecheck 0, tests 42+14(1 skip)+18, build ok; fixture pages checked at 1440 px. PR for the user: compare/main...w/luna/T-18 |
+| 9c | T-18 Markets UI (Rarible structure, TenMon red) | astra | MERGED (PR #9, 8ba2a88). Production check 02:15 UTC: /markets renders, YES/NO quotes load, coin images load. Trade code unchanged since the 7 Dec live test |
+| 9e | T-19 Markets visual pass (pump.fun-style coin page) | astra | IN_PROGRESS since ~02:15 UTC; UI freeze 08:00 UTC. Card `docs/tasks/T-19.md` |
+| 9f | Team review burner `3U2pZqeB…bYqky` (key in WSL `~/.config/tenmon/review-burner.json`) added to TEAM_WALLETS | Claude | PR from `w/claude/team-burner` (77274ea) for the user to merge before the T-19 live test |
+| 9g | Top up devnet SOL in the publisher (0.255 SOL at 02:14 UTC; faucet stops < 0.2) | user | TODO, before the invite post |
 | 9d | Markets on SOL-base pools, read-failure flags, review burner as team wallet | Claude | DONE on `w/claude/sprint` (64468ce); 大A market opened on devnet with the coin-price strike |
 | 10 | Video and submission (U-7) | user | 8 Dec |
 
