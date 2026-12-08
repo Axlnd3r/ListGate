@@ -2,6 +2,31 @@
 
 **Every market trusts a price. TenMon tells you what it costs to fake it.**
 
+## See it
+
+![TenMon home page with its torii mark and the Check a coin and View the board buttons](docs/img/hero.jpg)
+
+*Start with one coin or browse the live pool board. · 2026-12-08 08:57:22 UTC*
+
+<table>
+<tr>
+<td width="50%" valign="top">
+<a href="docs/img/verdict.jpg"><img src="docs/img/verdict.jpg" alt="Verdict gauge comparing the estimated cost to the payout on a SANTAHAT market"></a><br>
+<em>The gauge compares estimated cost with the prize for a $1,000 market. · 2026-12-08 08:57:24 UTC</em>
+</td>
+<td width="50%" valign="top">
+<a href="docs/img/coin.jpg"><img src="docs/img/coin.jpg" alt="Keeper-median and spot-at-read estimates for the same pool, with market size sliders and a cost chart"></a><br>
+<em>The same pool supports different market sizes under the two oracle profiles. · 2026-12-08 08:57:18 UTC</em>
+</td>
+</tr>
+<tr>
+<td colspan="2">
+<a href="docs/img/markets.jpg"><img src="docs/img/markets.jpg" alt="Devnet market list, refused markets and expanded trading counts that exclude team test wallets"></a><br>
+<em>The gate refused two markets. The devnet counter shows zero outside trades and excludes 12 team test trades. · 2026-12-08 08:59:59 UTC</em>
+</td>
+</tr>
+</table>
+
 TenMon is a listing gate for Solana perps and prediction markets. Give it a token or a PumpSwap pool. It reads the pool from mainnet at one slot, prices every way to push the price an oracle sees, compares that cost with what a trader can win, and returns **PASS / WARN / FAIL** with the **largest market that is still safe to open**. A verdict can be written to Solana devnet with the hash of its exact inputs, so anyone can audit it later.
 
 **TenMon Markets** puts the gate to work: it opens PREDICT pm-AMM prediction markets on new coins (devnet) whose liquidity is capped by what faking the resolution would cost, and resolves them from a 30-sample price median with the evidence on Solana.
@@ -30,6 +55,10 @@ Permissionless launchers now open markets straight from DEX pools, usually with 
 - **See the gate in action.** Tabs that call the real API for a real coin and show the request, the response and its latency.
 - **Two numbers, not one.** Every cost is shown next to its low case (nobody corrects the price, which equals the cost against a spot oracle). The true cost sits between them.
 
+![Coverage sphere with a red-ringed coin and an open FAIL tooltip](docs/img/coverage.jpg)
+
+*Hover over a red-ringed coin to see why a $1,000 market fails the gate. · 2026-12-08 08:57:26 UTC*
+
 ## TenMon Markets: prediction markets that are expensive to fake (devnet)
 
 On any coin's page, **Open a gated market** creates a PREDICT pm-AMM ([`@pm-amm/sdk`](https://www.npmjs.com/package/@pm-amm/sdk)) market on Solana devnet: *"Will LAURA be above $0.00001926 at 07:52 UTC?"*
@@ -45,6 +74,10 @@ Real run, 7 Dec 2026, market [`Ev2XMefe…`](https://explorer.solana.com/address
 - **Collateral is tUSD**, TenMon's own devnet test dollar (mint `6F41BwZgTNcxXSdr6i2mGsW2gWqtnhBN7zVahNxjvoUF`, no value). PREDICT's mUSDC faucet had hit its global daily cap, and pm-AMM accepts any SPL collateral.
 - **Trust, stated plainly.** pm-AMM has no oracle: the market's authority resolves it. Here that is TenMon, using CoinGecko candles. The evidence memo makes each resolution auditable, not trustless.
 - **Near the target, any yes/no market is cheap to tip.** The 3× bar holds for the move priced at open (e.g. 10%), not for the last cent before the strike; there the defence is the 30-sample median (16 to win, about four minutes). TenMon stops its own buy button on a flagged market, but pm-AMM is permissionless, so it cannot stop direct trades. "Traders" counts distinct wallets, and a burner is free, so one person can appear as several.
+
+![Gold market resolution panel alongside the matching devnet memo in Solana Explorer](docs/img/evidence.jpg)
+
+*Gold resolved YES. Its 30-sample median and hash prefix match the [devnet memo](https://explorer.solana.com/tx/phRNmFaLEYqsDbSuFHNzu3ph3TyV3EBKH6f8NUHHmPu8v4gAe5i8modrUFg4FZMdiQ2mWiNNjpm5SZbYvhvAVCa?cluster=devnet). · 2026-12-08 09:00:07 UTC*
 
 Code: [`apps/web/lib/markets.ts`](apps/web/lib/markets.ts), resolver [`packages/core/src/resolver.ts`](packages/core/src/resolver.ts).
 
@@ -79,6 +112,10 @@ POST /api/markets?pool=...&strike=1.1&dur=1800    → opens a gated pm-AMM marke
 POST /api/markets/<pda> { action: trade|claim|resolve, owner, side, amount }   → an unsigned tx, or the resolution   (devnet)
 POST /api/wallet { action: faucet|send, ... }     → 100 test tUSD; relay of a signed pm-AMM tx   (devnet)
 ```
+
+![Verdict data tab showing the GET request, response JSON, HTTP status and latency](docs/img/api.jpg)
+
+*The live verdict request returned HTTP 200 in 510 ms. · 2026-12-08 08:57:29 UTC*
 
 ## Sponsors and data
 
