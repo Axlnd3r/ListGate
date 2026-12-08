@@ -26,7 +26,8 @@ Planned submission **8 Dec 12:00 UTC** (19:00 WIB); hard close 21:00 UTC. **Go/n
 | 9k | WARN no longer stops buys (PR #13) and README/submission/video copy (PR #14) | Claude | MERGED, deployed 03:35 UTC. Production: 6 open (5 tradeable, CALLING flagged), outside trades 0, publisher 5.08 SOL. Deadline re-read on the live page 03:36 UTC: Tue 8 Dec 4:00 pm ET (21:00 UTC), edits allowed until close |
 | 9g | Top up devnet SOL in the publisher | user | DONE 02:20 UTC: 5.255 SOL (+5). Room for ~500 faucet drips (0.01 SOL each, stop < 0.2) |
 | 9d | Markets on SOL-base pools, read-failure flags, review burner as team wallet | Claude | DONE on `w/claude/sprint` (64468ce); 大A market opened on devnet with the coin-price strike |
-| 10 | Video and submission (U-7) | user | 8 Dec |
+| 9l | Submission text refreshed with 8 Dec 03:38 UTC numbers (`w/claude/submission`, 971cc1e) | Claude | PR for the user; traction numbers filled by the user at submit time |
+| 10 | Video and submission (U-7) | user | 8 Dec. Plan: submit early (~06:00 UTC) with GitHub + demo links, add the video link later (edits allowed until 21:00 UTC) |
 
 
 Lifecycle: TODO → IN_PROGRESS → CLAUDE_REVIEW → (CHANGES → IN_PROGRESS) → APPROVED → MERGED. See `docs/TEAM.md` §3.
