@@ -4,7 +4,7 @@
 import "server-only";
 import type { Board, BoardRow } from "./board";
 import { getUniverse } from "./board";
-import { marketViews, registry, type MarketView, type RefusalRecord } from "./markets";
+import { marketViews, regateMarket, registry, type MarketView, type RefusalRecord, type Regate } from "./markets";
 import { marketStats, totalsOf, type Fill, type MarketStats } from "./markets-stats";
 import { kickKeeper } from "./keeper";
 import fixtureDetail from "./fixtures/market-detail.json";
@@ -39,6 +39,26 @@ export interface MarketCard extends MarketView {
   status: MarketStatus;
   image: string | null;
   stats: Omit<MarketStats, "fills"> & { lastFill: Fill | null };
+  /** Open markets only: the gate re-run at the pool's liquidity now (mainnet read). null = not checked or failed. */
+  regate?: Regate | null;
+  regateError?: string;
+}
+
+/** New buys are stopped: TenMon flagged the market (memo), or the re-check now fails (same rule in components/markets/format.ts). */
+const buysPaused = (m: Pick<MarketCard, "flag" | "regate">) => Boolean(m.flag) || m.regate?.ok === false;
+
+const REGATE_TIMEOUT_MS = 8000;
+async function withRegate<T extends MarketCard>(m: T): Promise<T> {
+  if (m.status !== "open" || m.flag) return m;
+  try {
+    const regate = await Promise.race([
+      regateMarket(m),
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error("re-check timed out")), REGATE_TIMEOUT_MS)),
+    ]);
+    return { ...m, regate };
+  } catch (e) {
+    return { ...m, regate: null, regateError: `Re-check failed: ${(e as Error).message.replace(/api-key=[^&\s]+/g, "api-key=***").slice(0, 160)}` };
+  }
 }
 
 export interface MarketDetail extends MarketCard {
@@ -123,12 +143,13 @@ export async function marketsHome(): Promise<MarketsHome> {
   if (FIXTURE) return { ...(fixtureHome as unknown as MarketsHome), fixture: true };
   kickKeeper(); // resolve ended markets and keep a few open on the newest coins (after the response)
   const [reg, board] = await Promise.all([registry(), getUniverse().catch(() => null)]);
-  const views = await marketViews(reg.markets.slice(0, 40), reg.resolutions);
-  const { cards: all, stats } = await cards(views, board);
+  const views = await marketViews(reg.markets.slice(0, 40), reg.resolutions, reg.flags);
+  const { cards: plain, stats } = await cards(views, board);
+  const all = await Promise.all(plain.map(withRegate));
   const rank = { open: 0, awaiting: 1, resolved: 2 } as const;
-  all.sort((a, b) => rank[a.status] - rank[b.status] || (a.status === "open" ? b.stats.trades - a.stats.trades : 0) || (b.createdAt ?? 0) - (a.createdAt ?? 0));
+  all.sort((a, b) => rank[a.status] - rank[b.status] || (a.status === "open" ? Number(buysPaused(a)) - Number(buysPaused(b)) || b.stats.trades - a.stats.trades : 0) || (b.createdAt ?? 0) - (a.createdAt ?? 0));
   const open = all.filter((m) => m.status === "open");
-  const featured = open[0] ?? all.find((m) => m.status === "resolved") ?? null;
+  const featured = open.find((m) => !buysPaused(m)) ?? open[0] ?? all.find((m) => m.status === "resolved") ?? null;
   const t = totalsOf(stats);
   const collaterals = [...new Set(all.map((m) => m.collateral))];
   return {
@@ -159,12 +180,12 @@ export async function marketDetail(pda: string): Promise<MarketDetail | null> {
   const reg = await registry();
   const rec = reg.markets.find((m) => m.pda === pda);
   if (!rec) return null;
-  const [view] = await marketViews([rec], reg.resolutions);
+  const [view] = await marketViews([rec], reg.resolutions, reg.flags);
   if (!view) return null;
   const board = await getUniverse().catch(() => null);
   const stats = await marketStats(view.pda, { collateral: view.collateralMint, yes: view.yesMint, no: view.noMint }, view.resolved);
   const { fills, ...rest } = stats;
   const row = board?.rows.find((r) => r.address === view.pool);
-  const card: MarketCard = { ...view, status: statusOf(view), image: row?.image ?? null, stats: { ...rest, lastFill: fills[fills.length - 1] ?? null } };
+  const card: MarketCard = await withRegate({ ...view, status: statusOf(view), image: row?.image ?? null, stats: { ...rest, lastFill: fills[fills.length - 1] ?? null } });
   return { ...card, at: new Date().toISOString(), fills, coin: row ? coinOf(row, card.status === "open" ? [card] : []) : null };
 }

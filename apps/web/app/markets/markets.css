@@ -192,3 +192,16 @@
   .mx-detail .mx-ticket { gap: 4px; }
   .mx-detail .mx-chart-panel > .mx-head h2 { font-size: 14px; }
 }
+
+/* Gate now: the gate re-run at the pool liquidity now (open markets) */
+.mx-gate-now { border: 1px solid #27272a; border-radius: 12px; padding: 10px 16px; margin: 0 0 16px; }
+.mx-gate-now[data-state="holds"], .mx-gate-now[data-state="unknown"] { border-style: dashed; }
+.mx-gate-now[data-state="fails"] { border-color: var(--citrine); background: rgba(255, 69, 58, .06); display: grid; gap: 8px; }
+.mx-gate-now[data-state="fails"] strong { color: var(--citrine); }
+.mx-gate-nums { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 16px; margin: 0; }
+.mx-gate-nums dd { margin: 0; font-size: 18px; }
+.mx-feature .mx-gate-now { margin: 8px 0; }
+.mx-status[data-alert="true"] { border-color: var(--citrine); color: var(--citrine); }
+.mx-paused { color: var(--citrine); }
+@media (max-width: 640px) { .mx-gate-nums { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.mx-input button { white-space: nowrap; }

@@ -4,6 +4,7 @@ import { PM_AMM_PROGRAM_ID } from "@/lib/markets";
 import { MarketTrade } from "@/components/MarketTrade";
 import { Countdown } from "@/components/markets/Countdown";
 import { CoinAvatar } from "@/components/markets/CoinAvatar";
+import { GateNow } from "@/components/markets/GateNow";
 import { Info } from "@/components/markets/Info";
 import { MarketChart } from "@/components/markets/MarketChart";
 import { MarketEvidence, TradeHistory } from "@/components/markets/MarketEvidence";
@@ -43,6 +44,7 @@ export default async function MarketPage({ params }: { params: Promise<{ pda: st
         <details><summary>Explorer links</summary><div className="mx-links"><a href={explorer("address", m.pda)}>Market ↗</a><a href={explorer("address", PM_AMM_PROGRAM_ID.toBase58())}>pm-AMM program ↗</a>
           <a href={explorer("address",m.collateralMint)}>{m.collateral} mint ↗</a><a href={explorer("tx",m.createdSig)}>Creation memo ↗</a><a href={`/pool/${m.pool}`}>Coin pool ↗</a></div></details></div>
     </header>
+    <GateNow m={m}/>
     <div className="mx-detail"><MarketChart market={m}/><MarketTrade key={m.pda} market={m} fixture={m.fixture} at={m.at}/></div>
     <MarketEvidence m={m}/><TradeHistory m={m}/>
   </>;

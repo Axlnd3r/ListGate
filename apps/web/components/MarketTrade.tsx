@@ -3,7 +3,7 @@
 import { useState, useRef, useId } from "react";
 import { useRouter } from "next/navigation";
 import type { MarketCard } from "@/lib/markets-home";
-import { explorer, number, pct, utc } from "./markets/format";
+import { buysPaused, explorer, number, pct, utc } from "./markets/format";
 import { Info } from "./markets/Info";
 import { useBurner } from "./markets/useBurner";
 import { useQuote } from "./markets/useQuote";
@@ -28,8 +28,9 @@ function QuoteLine({ quote, error, side, valid }: { quote?: Quote; error?: strin
 type Action = Kind | "claim" | "resolve" | "faucet";
 export function MarketTrade({ market: m, compact = false, fixture = false, at }: { market: MarketCard; compact?: boolean; fixture?: boolean; at: string }) {
   const wallet = useBurner(m.pda, fixture);
+  const paused = buysPaused(m);
   const [side, setSide] = useState<Side>("yes");
-  const [kind, setKind] = useState<Kind>("buy");
+  const [kind, setKind] = useState<Kind>(paused ? "sell" : "buy");
   const [input, setInput] = useState("1");
   const [phase, setPhase] = useState("");
   const [message, setMessage] = useState("");
@@ -123,7 +124,7 @@ export function MarketTrade({ market: m, compact = false, fixture = false, at }:
     <div className="mx-head"><h2>{compact ? "Quick trade" : "Trade ticket"}</h2><small>Devnet · test dollars ({m.collateral})<Info label="Trade ticket prices and amounts">Side prices are computed from devnet reserves, rounded to cents at {utc(Date.parse(at)/1000)}. Presets set the collateral amount. Quotes include their own expiry.</Info></small></div>
     {open && <>
       {!compact && <>
-        <div className="mx-controls">{(["buy", "sell"] as const).map(k => <button disabled={!!phase} aria-pressed={kind === k} onClick={() => setKind(k)} key={k}>{k === "buy" ? "Buy" : "Sell"}</button>)}</div>
+        <div className="mx-controls">{(["buy", "sell"] as const).map(k => <button disabled={!!phase || (k === "buy" && paused)} aria-pressed={kind === k} onClick={() => setKind(k)} key={k}>{k === "buy" ? "Buy" : "Sell"}</button>)}</div>
         <div className="mx-controls mx-sides">{(["yes", "no"] as const).map(s => <button disabled={!!phase} aria-pressed={s === side} onClick={() => setSide(s)} key={s}>{s === side ? "✓ " : ""}{s.toUpperCase()} <b>{m.yesPrice === null ? "—" : (s === "yes" ? Math.round(m.yesPrice * 100) : 100 - Math.round(m.yesPrice * 100)) + "¢"}</b></button>)}</div>
         <div className="mx-amount-field"><label htmlFor={id}>Amount ({unit})</label><div className="mx-input">
           <input id={id} disabled={!!phase} inputMode="decimal" value={input} onChange={e => setInput(e.target.value)} />
@@ -133,9 +134,10 @@ export function MarketTrade({ market: m, compact = false, fixture = false, at }:
         <small>Available · {available === undefined ? "Unavailable" : number(available) + " " + unit}</small>
       </>}
       <div className="mx-controls">
-        <button className="mx-primary" disabled={disabled || !valid || !selected?.quote} onClick={() => act(kind, side)}>{compact ? "Buy YES" : (kind === "buy" ? "Buy " : "Sell ") + side.toUpperCase()}{compact && ` · 1 ${m.collateral}`}</button>
-        {compact && <button disabled={disabled || !other?.quote} onClick={() => act("buy", "no")}>Buy NO · 1 {m.collateral}</button>}
+        <button className="mx-primary" disabled={disabled || !valid || !selected?.quote || (kind === "buy" && paused)} onClick={() => act(kind, side)}>{compact ? "Buy YES" : (kind === "buy" ? "Buy " : "Sell ") + side.toUpperCase()}{compact && ` · 1 ${m.collateral}`}</button>
+        {compact && <button disabled={disabled || !other?.quote || paused} onClick={() => act("buy", "no")}>Buy NO · 1 {m.collateral}</button>}
       </div>
+      {paused && <small className="mx-paused" role="status">New buys stopped · the gate fails at today&apos;s liquidity. Sells stay open.</small>}
       <div className={compact ? "mx-quote-pair" : ""}><QuoteLine {...selected} side={side} valid={valid}/>
         {compact && <QuoteLine {...other} side="no" valid={true}/>}</div>
       {(selected?.error || other?.error) && <button onClick={() => setRevision(v => v + 1)}>Refresh quote</button>}

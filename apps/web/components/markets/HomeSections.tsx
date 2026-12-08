@@ -5,6 +5,7 @@ import { CoinAvatar } from "./CoinAvatar";
 import { CoinStrikeChart } from "./CoinStrikeChart";
 import { Info } from "./Info";
 import { Countdown } from "./Countdown";
+import { GateNow } from "./GateNow";
 import { explorer, number, pct, question, quotePrice, statusText, utc } from "./format";
 
 export function Traction({ data }: { data: MarketsHome }) {
@@ -37,6 +38,7 @@ export function Featured({ m, fixture, at }: { m: MarketCard | null; fixture?: b
       <div className="mx-note">Ends {utc(m.end)} · <Countdown market={m} fixture={fixture}/></div>
       <dl className="mx-feature-data"><div><dt>{m.resolved ? "Outcome" : "YES price"}</dt><dd>{quotePrice(m)}</dd></div>
         <div><dt>Liquidity cap</dt><dd>{number(m.dep)} {m.collateral}</dd></div><div><dt>Cost to fake · est.</dt><dd>${m.cost}</dd></div></dl>
+      <GateNow m={m}/>
       <a className="mx-link" href={`/markets/${m.pda}`}>Market details & evidence →</a>
     </div>
     <CoinStrikeChart market={m} fixture={fixture} compact/>
