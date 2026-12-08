@@ -8,7 +8,7 @@ import { GateNow } from "@/components/markets/GateNow";
 import { Info } from "@/components/markets/Info";
 import { MarketChart } from "@/components/markets/MarketChart";
 import { MarketEvidence, TradeHistory } from "@/components/markets/MarketEvidence";
-import { explorer, number, pct, question, statusText, tradeStatsUnavailable, utc } from "@/components/markets/format";
+import { explorer, number, pct, question, short, statusText, tradeStatsUnavailable, utc } from "@/components/markets/format";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -30,7 +30,7 @@ export default async function MarketPage({ params }: { params: Promise<{ pda: st
     <header className="mx-market-head">
       <div className="mx-head mx-context"><a href="/markets">← All markets</a><span>{m.fixture ? "Recorded devnet fixture" : "Solana devnet"}</span></div>
       <div className="mx-identity"><CoinAvatar image={m.image} symbol={m.sym}/><div>
-        <div className="mx-meta"><strong>{m.sym}</strong><span className="mx-status" data-live={!m.fixture && m.status==="open"}>{statusText[m.status]}</span></div>
+        <div className="mx-meta"><strong>{m.sym}</strong><a className="mx-pool" href={`/pool/${m.pool}`} title="The exact pool this market follows (other pools may share the ticker)">pool {short(m.pool)}</a><span className="mx-status" data-live={!m.fixture && m.status==="open"}>{statusText[m.status]}</span></div>
         <h1>{question(m)}</h1></div></div>
       <dl className="mx-market-stats">
         <div><dt>{m.resolved ? "Outcome" : "YES %"}</dt><dd>{m.resolved ? m.winner?.toUpperCase() ?? "—" : pct(m.yesPrice)}</dd></div>

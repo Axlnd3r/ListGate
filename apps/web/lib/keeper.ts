@@ -93,9 +93,16 @@ export async function runKeeper(): Promise<KeeperReport> {
           const t = createdAt ? Date.parse(createdAt) : NaN;
           return Number.isFinite(t) && t <= Date.now() - MIN_POOL_AGE_SECS * 1000;
         };
+        // Copy tickers: many pools share one symbol (on 8 Dec a drained copy "AINEX" sat next to a $74k one).
+        // Only the deepest pool of each symbol is a candidate, and never a symbol that already has an open market.
+        const tick = (s: string) => s.trim().toUpperCase();
+        const deepest = new Map<string, number>();
+        for (const r of board.rows) deepest.set(tick(r.symbol), Math.max(deepest.get(tick(r.symbol)) ?? 0, r.quoteDepthUsd.toNumber()));
+        const openSymbols = new Set(live.map((v) => tick(v.sym)));
         const candidates = [...board.rows]
           .sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""))
-          .filter((r) => oldEnough(r.createdAt) && !openPools.has(r.address) && !refusedRecently.has(r.address) && (skipPool.get(r.address) ?? 0) < Date.now());
+          .filter((r) => oldEnough(r.createdAt) && r.quoteDepthUsd.toNumber() >= (deepest.get(tick(r.symbol)) ?? 0) && !openSymbols.has(tick(r.symbol)))
+          .filter((r) => !openPools.has(r.address) && !refusedRecently.has(r.address) && (skipPool.get(r.address) ?? 0) < Date.now());
         if (candidates.length === 0) report.skipped.push(`no candidate coin without an open market and with a pool older than ${MIN_POOL_AGE_SECS / 60} min`);
         // Alternate an upside and a downside strike so the open markets are not all long shots.
         const strikeMult = reg.markets.length % 2 === 0 ? 1.1 : 0.9;

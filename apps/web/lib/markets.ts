@@ -28,7 +28,7 @@ import { createAssociatedTokenAccountIdempotentInstruction, createMintToInstruct
 import { D, resolveFromCandles } from "@tenmon/core";
 import { coinIsQuote } from "./coin";
 import { chartClient, deps } from "./env";
-import { buildGateReport } from "./gate-service";
+import { buildGateReport, type GateParams, type GateResult } from "./gate-service";
 import { MEMO_PROGRAM_ID, publisher } from "./publish";
 
 export const PM_AMM_PROGRAM_ID = new PublicKey("GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y");
@@ -101,6 +101,9 @@ export interface MarketRecord {
   hash: string;
   createdSig: string;
   createdAt: number | null;
+  /** How the cost was priced (markets from 8 Dec 03:30 UTC on): "active" = headline, "quiet" = nobody corrects it. */
+  basis?: CostBasis;
+  trades15m?: number | null; // the pool's trades in the 15 minutes before creation (CoinGecko)
 }
 
 /** A market TenMon refused to open: the gate found no safe size (published as evidence, costs no rent). */
@@ -173,6 +176,8 @@ export async function registry(force = false): Promise<Registry> {
         id: Number(m.id), pda: m.pda, pool: m.pool, strike: m.strike ?? "0", sym: m.sym ?? "?", end: Number(m.end),
         dep: Number(m.dep), cost: m.cost ?? "0", safe: m.safe ?? "0", targetBps: Number(m.target_bps ?? 0), hash: m.hash ?? "",
         createdSig: s.signature, createdAt: s.blockTime ?? null,
+        ...(m.basis === "active" || m.basis === "quiet" ? { basis: m.basis } : {}),
+        ...(m.trades15m !== undefined ? { trades15m: Number.isFinite(Number(m.trades15m)) ? Number(m.trades15m) : null } : {}),
       });
     } else if (memo.startsWith("tenmon:refuse:v1 ")) {
       const m = kv(memo);
@@ -182,7 +187,9 @@ export async function registry(force = false): Promise<Registry> {
       if (m.pda && !resolutions.has(m.pda)) {
         resolutions.set(m.pda, { pda: m.pda, median: m.median ?? "", strike: m.strike ?? "", outcome: m.outcome === "yes" ? "yes" : "no", n: Number(m.n ?? 0), samplesHash: m.samples ?? "", sig: s.signature });
       }
-    } else if (memo.startsWith("tenmon:flag:v1 ")) {
+    } else if (memo.startsWith("tenmon:flag:v2 ")) {
+      // v1 flags (8 Dec 02:48–03:10 UTC) measured today's distance to the strike, which drops to zero near the
+      // strike in any binary market; they are ignored. v2 measures the move priced at open (see regateMarket).
       const m = kv(memo);
       // Signatures come newest first: overwrite so the earliest flag (when TenMon first saw it) is kept.
       if (m.pda) flags.set(m.pda, { pda: m.pda, cost: m.cost ?? "0", safe: m.safe ?? "0", vault: m.vault ?? "0", slot: Number(m.slot ?? 0), sig: s.signature, at: s.blockTime ?? null });
@@ -270,6 +277,32 @@ export async function getMarket(pda: string): Promise<MarketView | null> {
   return (await marketViews([rec], reg.resolutions, reg.flags))[0] ?? null;
 }
 
+// ── activity: which cost the gate may assume ──
+
+/**
+ * The gate's headline assumes other traders push a faked price back within seconds. A new coin usually trades
+ * on one pool, so there is no other market to arbitrage against: the correction can only come from traders on
+ * that pool. TenMon therefore uses the headline only when the pool had at least ACTIVE_TRADES_15M trades in its
+ * last 15 minutes (CoinGecko), about one per 15-second resolver sample (an assumed threshold, not measured).
+ * Otherwise the pool is "quiet" and TenMon prices the case where nobody corrects it: one push, held for the
+ * whole window, which costs what faking a single spot read costs.
+ */
+export const ACTIVE_TRADES_15M = Number(process.env.ACTIVE_TRADES_15M ?? 60);
+export type CostBasis = "active" | "quiet";
+
+async function pricedGate(
+  pool: string,
+  stake: GateParams["stake"],
+  resolver: GateResult,
+  whenUnknown: "quiet" | "throw",
+): Promise<{ result: GateResult; basis: CostBasis; trades15m: number | null }> {
+  const trades15m = resolver.cgPool?.trades15m ?? null;
+  if (trades15m === null && whenUnknown === "throw") throw new Error("CoinGecko trade counts unavailable; activity unknown.");
+  if (trades15m !== null && trades15m >= ACTIVE_TRADES_15M) return { result: resolver, basis: "active", trades15m };
+  const quiet = await buildGateReport({ pool, profile: "SPOT_AT_READ", stake }, deps());
+  return { result: quiet, basis: "quiet", trades15m };
+}
+
 // ── live re-check: the gate again, on the pool's liquidity now ──
 
 /**
@@ -281,17 +314,20 @@ export interface Regate {
   at: string; // ISO time of the read
   slot: number; // mainnet slot of the pool read
   coinUsd: number; // the coin's price now (approx, reserves × quote price)
-  costUsd: number; // cost to fake the resolution now (headline scenario, resolver profile), computed estimate
+  costUsd: number; // cost to fake the resolution now (computed estimate, on the basis below)
   safeUsd: number; // costUsd / S
   vaultTusd: number; // what the market can pay out now
   verdict: "PASS" | "WARN" | "FAIL";
   ok: boolean;
+  basis: CostBasis; // "active": headline (traders correct a push); "quiet": nobody corrects it
+  trades15m: number; // the pool's trades in the last 15 minutes (CoinGecko)
+  moveBps: number; // the move re-checked: the one priced at open, from today's price toward the strike
 }
 
 const REGATE_TTL_MS = 60_000;
 const regateCache = new Map<string, { until: number; value: Regate }>();
 
-export async function regateMarket(m: { pda: string; pool: string; strike: string; vaultTusd: number | null }): Promise<Regate> {
+export async function regateMarket(m: { pda: string; pool: string; strike: string; targetBps?: number; vaultTusd: number | null }): Promise<Regate> {
   const hit = regateCache.get(m.pda);
   if (hit && hit.until > Date.now()) return hit.value;
   const vault = m.vaultTusd ?? 0;
@@ -299,14 +335,22 @@ export async function regateMarket(m: { pda: string; pool: string; strike: strin
   const stakeFor = (s: InstanceType<typeof D>) => ({ kind: "pm" as const, vaultUsd: String(vault), strikeUsd: s.toFixed() });
   // First read treats the strike as a pool-base price (right for coin/SOL pools). For SOL/coin pools the coin
   // is the quote: a coin move ×k is a base move ×1/k (same mapping as createGatedMarket), so read again.
-  let gate = await buildGateReport({ pool: m.pool, profile: "RESOLVER_MEDIAN", stake: stakeFor(strike) }, deps());
-  const pp = gate.report.input.pool;
+  // What is re-checked: does the pool still carry the cost the gate priced at open? So the move is the one priced
+  // at open (targetBps, e.g. 10%), taken from today's price toward the strike, NOT today's distance to the strike:
+  // that distance shrinks to zero whenever the price drifts near the strike, in any binary market, and would stop
+  // buys on healthy markets (it did on Squirrel, 8 Dec 03:02 UTC). Near the strike the defence is the resolver's
+  // 30-sample median (16 needed, about 4 minutes), not this check; the page says so.
+  const pre = await buildGateReport({ pool: m.pool, profile: "RESOLVER_MEDIAN", stake: { kind: "perps", positionLimitUsd: "1" } }, deps());
+  const pp = pre.report.input.pool;
   const baseSpotUsd = pp.quoteReserve.value.div(pp.baseReserve.value).times(pp.quoteUsd.value);
-  let coinSpot = baseSpotUsd;
-  if (coinIsQuote(pp.baseMint, pp.quoteMint)) {
-    coinSpot = pp.baseReserve.value.div(pp.quoteReserve.value).times((await deps().cg.tokenPriceUsd(pp.baseMint)).value);
-    gate = await buildGateReport({ pool: m.pool, profile: "RESOLVER_MEDIAN", stake: stakeFor(baseSpotUsd.div(strike.div(coinSpot))) }, deps());
-  }
+  const reversed = coinIsQuote(pp.baseMint, pp.quoteMint);
+  const coinSpot = reversed ? pp.baseReserve.value.div(pp.quoteReserve.value).times((await deps().cg.tokenPriceUsd(pp.baseMint)).value) : baseSpotUsd;
+  const moveBps = m.targetBps && m.targetBps > 0 ? m.targetBps : null;
+  const k = moveBps === null ? strike.div(coinSpot) : D.max(new D("0.1"), new D(1).plus(new D(moveBps).div(10_000).times(coinSpot.lt(strike) ? 1 : -1)));
+  const stake = stakeFor(reversed ? baseSpotUsd.div(k) : coinSpot.times(k));
+  const resolverGate = await buildGateReport({ pool: m.pool, profile: "RESOLVER_MEDIAN", stake }, deps());
+  // Unknown activity never flags a market: the re-check fails as unavailable instead.
+  const { result: gate, basis, trades15m } = await pricedGate(m.pool, stake, resolverGate, "throw");
   const pt = gate.report.perTarget[0]!;
   const value: Regate = {
     at: new Date().toISOString(),
@@ -317,6 +361,9 @@ export async function regateMarket(m: { pda: string; pool: string; strike: strin
     vaultTusd: vault,
     verdict: pt.verdict.verdict,
     ok: pt.verdict.verdict === "PASS", // cost ≥ S × vault
+    basis,
+    trades15m: trades15m!, // non-null: pricedGate throws on unknown activity here
+    moveBps: Math.round(k.minus(1).abs().times(10_000).toNumber()),
   };
   regateCache.set(m.pda, { until: Date.now() + REGATE_TTL_MS, value });
   return value;
@@ -369,7 +416,7 @@ async function assertBuysAllowed(pda: string): Promise<void> {
 
 /** Publish a flag memo for a market the re-check found unsafe (a fee, no rent). */
 export async function publishFlag(pda: string, r: Regate): Promise<string> {
-  const memo = `tenmon:flag:v1 pda=${pda} cost=${usdText(r.costUsd)} safe=${usdText(r.safeUsd)} vault=${r.vaultTusd.toFixed(2)} verdict=${r.verdict} slot=${r.slot}`;
+  const memo = `tenmon:flag:v2 pda=${pda} cost=${usdText(r.costUsd)} safe=${usdText(r.safeUsd)} vault=${r.vaultTusd.toFixed(2)} verdict=${r.verdict} basis=${r.basis} trades15m=${r.trades15m} slot=${r.slot}`;
   const sig = await sendAsPublisher([memoIx(memo, publisher().publicKey)]);
   regCache = null;
   return sig;
@@ -380,7 +427,7 @@ export async function publishFlag(pda: string, r: Regate): Promise<string> {
 /** Publish a refusal as evidence (a memo costs a fee, no rent). Throttled per pool by the caller. */
 export async function publishRefusal(pool: string, e: MarketRefused): Promise<string> {
   const d = e.details;
-  const memo = `tenmon:refuse:v1 pool=${pool} sym=${d.sym ?? "?"} cost=${d.cost ?? "0"} safe=${d.safe ?? "0"} target_bps=${d.targetBps ?? "0"}`;
+  const memo = `tenmon:refuse:v1 pool=${pool} sym=${d.sym ?? "?"} cost=${d.cost ?? "0"} safe=${d.safe ?? "0"} target_bps=${d.targetBps ?? "0"}${d.basis ? ` basis=${d.basis} trades15m=${d.trades15m ?? "na"}` : ""}`;
   const sig = await sendAsPublisher([memoIx(memo, publisher().publicKey)]);
   regCache = null;
   return sig;
@@ -433,16 +480,20 @@ export async function createGatedMarket(p: { pool: string; strikeMult: number; d
   const strike = new D(fmtStrike(coinSpot.times(p.strikeMult).toNumber()));
   const k = strike.div(coinSpot); // the coin move the market asks about (after rounding the strike)
   const gateStrike = reversed ? baseSpotUsd.div(k) : strike;
-  const gate = await buildGateReport({ pool: p.pool, profile: "RESOLVER_MEDIAN", stake: { kind: "pm", vaultUsd: "1", strikeUsd: gateStrike.toFixed() } }, deps());
+  const stake = { kind: "pm" as const, vaultUsd: "1", strikeUsd: gateStrike.toFixed() };
+  const resolverGate = await buildGateReport({ pool: p.pool, profile: "RESOLVER_MEDIAN", stake }, deps());
+  // A quiet pool (or unknown activity) is priced as if nobody corrects a faked price (see pricedGate).
+  const { result: gate, basis, trades15m } = await pricedGate(p.pool, stake, resolverGate, "quiet");
   const pt = gate.report.perTarget[0]!;
   const cost = pt.range.headline.costUsd!;
-  const safe = gate.report.overall.maxSafeUsd; // cost / S for a pm market
+  const safe = pt.verdict.maxSafeUsd; // cost / S for a pm market
   const deposit = Math.min(MAX_DEPOSIT, Math.floor(safe.toNumber()));
   const coinMoveBps = Math.max(1, Math.round(k.minus(1).abs().times(10_000).toNumber()));
-  const sym = symbolOf(gate.cgPool?.name, reversed);
+  const sym = symbolOf(resolverGate.cgPool?.name, reversed);
   if (deposit < MIN_DEPOSIT) {
-    throw new MarketRefused(`TenMon refuses: faking this resolution costs only $${cost.toFixed(2)}, so even a $${MIN_DEPOSIT} market would not be safe.`, {
-      cost: cost.toFixed(2), safe: safe.toFixed(2), targetBps: String(coinMoveBps), sym,
+    const why = basis === "quiet" ? ` The pool is quiet (${trades15m ?? "unknown"} trades in 15 min), so nobody may push a faked price back.` : "";
+    throw new MarketRefused(`TenMon refuses: faking this resolution costs only $${usdText(cost.toNumber())}, so even a $${MIN_DEPOSIT} market would not be safe.${why}`, {
+      cost: usdText(cost.toNumber()), safe: usdText(safe.toNumber()), targetBps: String(coinMoveBps), sym, basis, trades15m: String(trades15m ?? "na"),
     });
   }
 
@@ -456,9 +507,9 @@ export async function createGatedMarket(p: { pool: string; strikeMult: number; d
   const rec: MarketRecord = {
     id: res.marketId, pda: res.marketPda, pool: p.pool, strike: strike.toFixed(), sym, end: endTs, dep: deposit,
     cost: cost.toFixed(2), safe: safe.toFixed(2), targetBps: coinMoveBps, hash: gate.report.assumptionsHash.slice(0, 16),
-    createdSig: res.signature, createdAt: Math.floor(Date.now() / 1000),
+    createdSig: res.signature, createdAt: Math.floor(Date.now() / 1000), basis, trades15m,
   };
-  const memo = `tenmon:market:v1 id=${rec.id} pda=${rec.pda} pool=${rec.pool} strike=${rec.strike} sym=${rec.sym} end=${rec.end} dep=${rec.dep} cost=${rec.cost} safe=${rec.safe} target_bps=${rec.targetBps} hash=${rec.hash}`;
+  const memo = `tenmon:market:v1 id=${rec.id} pda=${rec.pda} pool=${rec.pool} strike=${rec.strike} sym=${rec.sym} end=${rec.end} dep=${rec.dep} cost=${rec.cost} safe=${rec.safe} target_bps=${rec.targetBps} hash=${rec.hash} basis=${basis} trades15m=${trades15m ?? "na"}`;
   await sendAsPublisher([memoIx(memo, publisher().publicKey)]);
   regCache = null;
   return { ...rec, name };

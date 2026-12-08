@@ -58,6 +58,27 @@ describe("CoinGecko client", () => {
     expect((init.headers as Record<string, string>)["x-cg-pro-api-key"]).toBe(KEY);
   });
 
+  it("reads trade counts (buys + sells) for 15 minutes and 1 hour; null when absent", async () => {
+    const withTx = {
+      data: {
+        ...POOLS.data[0]!,
+        attributes: {
+          ...POOLS.data[0]!.attributes,
+          // Shape from a live Analyst response on 2026-12-08 (MOGMAS / SOL, values as read).
+          transactions: { m15: { buys: 30, sells: 16, buyers: 20, sellers: 9 }, h1: { buys: 610, sells: 387, buyers: 300, sellers: 120 } },
+        },
+      },
+    };
+    const f = vi.fn(async () => ok(withTx));
+    const cg = createCoinGeckoClient({ apiKey: KEY, baseUrl: "https://x", fetch: f as unknown as typeof fetch });
+    const p = await cg.pool("GseMAnNDvntR5uFePZ51yZBXzNSn7GdFPkfHwfr6d77J");
+    expect(p.trades15m).toBe(46);
+    expect(p.trades1h).toBe(997);
+    const bare = await createCoinGeckoClient({ apiKey: KEY, baseUrl: "https://y", fetch: (async () => ok({ data: POOLS.data[0] })) as unknown as typeof fetch }).pool("x");
+    expect(bare.trades15m).toBeNull();
+    expect(bare.trades1h).toBeNull();
+  });
+
   it("caches within the TTL", async () => {
     const f = vi.fn(async () => ok(POOLS));
     const cg = createCoinGeckoClient({ apiKey: KEY, baseUrl: "https://x", fetch: f as unknown as typeof fetch });
