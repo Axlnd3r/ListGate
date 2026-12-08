@@ -2,7 +2,7 @@
 
 ## Sprint to the Solana deadline (from 2026-12-07; see DECISIONS 2026-12-07)
 
-Planned submission **8 Dec 12:00 UTC** (19:00 WIB); hard close 21:00 UTC. **Go/no-go: MET** on 7 Dec 06:20 UTC (live at https://tenmon-pink.vercel.app). Remaining: merge the PR from `w/claude/sprint` (Markets + data layer, up to d321e33), run T-18 (Astra), Claude review and production check, record the video, submit.
+Planned submission **8 Dec 12:00 UTC** (19:00 WIB); hard close 21:00 UTC. **Go/no-go: MET** on 7 Dec 06:20 UTC (live at https://tenmon-pink.vercel.app). Remaining (8 Dec): merge T-18, production check, visual pass if approved, record the video, submit. PR #8 (SOL-base pools) merged 01:14 UTC.
 
 | Order | Work | Who | State |
 |---|---|---|---|
@@ -17,7 +17,7 @@ Planned submission **8 Dec 12:00 UTC** (19:00 WIB); hard close 21:00 UTC. **Go/n
 | 9 | TenMon Markets on pm-AMM (devnet) | Claude | DONE on `w/claude/sprint` (5566116, ff842c4): gated create, burner trade, median resolve, claim, all verified on devnet and in the browser UI. Live after the PR is merged |
 | 9a | V-06 pm-AMM SDK spike (parallel check) | astra | Not needed any more (Markets verified end to end by Claude); Claude recommends not rerunning it |
 | 9b | Markets data layer: traction from chain, live coins, sell + quotes, keeper, refusals, fixture mode | Claude | DONE on `w/claude/sprint` (772c995, d321e33); sell matched devnet to 0.00002 tUSD; keeper opened its first market |
-| 9c | T-18 Markets UI (Rarible structure, TenMon red) | astra | CHANGES: first run passed every acceptance item and Claude's live test (one-tap from an empty burner, buy/sell matched quotes, 390 px clean); fixes round 1 (featured first, compact traction, image fallback, tile action) in `docs/tasks/T-18.md` |
+| 9c | T-18 Markets UI (Rarible structure, TenMon red) | astra | APPROVED 2026-12-08 01:40 UTC after fixes round 1 (b1b8492): Claude rerun on main+T-18: typecheck 0, tests 42+14(1 skip)+18, build ok; fixture pages checked at 1440 px. PR for the user: compare/main...w/luna/T-18 |
 | 9d | Markets on SOL-base pools, read-failure flags, review burner as team wallet | Claude | DONE on `w/claude/sprint` (64468ce); 大A market opened on devnet with the coin-price strike |
 | 10 | Video and submission (U-7) | user | 8 Dec |
 
