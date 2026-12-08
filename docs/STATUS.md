@@ -20,7 +20,7 @@ Planned submission **8 Dec 12:00 UTC** (19:00 WIB); hard close 21:00 UTC. **Go/n
 | 9c | T-18 Markets UI (Rarible structure, TenMon red) | astra | MERGED (PR #9, 8ba2a88). Production check 02:15 UTC: /markets renders, YES/NO quotes load, coin images load. Trade code unchanged since the 7 Dec live test |
 | 9e | T-19 Markets visual pass (pump.fun-style coin page) | astra | IN_PROGRESS since ~02:15 UTC; UI freeze 08:00 UTC. Card `docs/tasks/T-19.md` |
 | 9f | Team review burner `3U2pZqeB…bYqky` (key in WSL `~/.config/tenmon/review-burner.json`) added to TEAM_WALLETS | Claude | PR from `w/claude/team-burner` (77274ea) for the user to merge before the T-19 live test |
-| 9g | Top up devnet SOL in the publisher (0.255 SOL at 02:14 UTC; faucet stops < 0.2) | user | TODO, before the invite post |
+| 9g | Top up devnet SOL in the publisher | user | DONE 02:20 UTC: 5.255 SOL (+5). Room for ~500 faucet drips (0.01 SOL each, stop < 0.2) |
 | 9d | Markets on SOL-base pools, read-failure flags, review burner as team wallet | Claude | DONE on `w/claude/sprint` (64468ce); 大A market opened on devnet with the coin-price strike |
 | 10 | Video and submission (U-7) | user | 8 Dec |
 
