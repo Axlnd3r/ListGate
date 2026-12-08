@@ -1,6 +1,10 @@
 import type { MarketCard } from "@/lib/markets-home";
 
 export const statusText = { open: "Open", awaiting: "Awaiting resolution", resolved: "Resolved" };
+export function tradeStatsUnavailable(m: MarketCard) {
+  return ("error" in m.stats && Boolean(m.stats.error)) || ("statsError" in m && Boolean(m.statsError));
+}
+
 export const question = (m: MarketCard) => m.name || `Will ${m.sym} be above $${m.strike}?`;
 export const number = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 6 });
 export const pct = (n: number | null) => n === null ? "Unavailable" : n.toLocaleString("en-US", { style: "percent", maximumFractionDigits: 2 });

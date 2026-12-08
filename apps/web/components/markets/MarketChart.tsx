@@ -3,9 +3,10 @@
 import { useState } from "react";
 import { LiveChart } from "@/components/LiveChart";
 import type { MarketDetail } from "@/lib/markets-home";
-import { pct, utc } from "./format";
+import { pct, tradeStatsUnavailable, utc } from "./format";
 
 function FillChart({ m }: { m: MarketDetail }) {
+  if (tradeStatsUnavailable(m)) return <p className="mx-empty">Trade history unavailable.</p>;
   const points = [
     ...(m.createdAt === null ? [] : [{ t: m.createdAt, yesPrice: 0.5 }]),
     ...m.fills.filter(f => f.t > 0),

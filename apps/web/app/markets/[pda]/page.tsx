@@ -29,7 +29,7 @@ export default async function MarketPage({ params }: { params: Promise<{ pda: st
       <div className="mx-meta"><strong>{m.resolved ? "Outcome" : "YES price"} {quotePrice(m)}</strong><span>Ends {utc(m.end)}</span><Countdown market={m} fixture={m.fixture}/></div>
       <div className="mx-links"><a href={explorer("address", m.pda)}>Market ↗</a><a href={explorer("address", PM_AMM_PROGRAM_ID.toBase58())}>pm-AMM program ↗</a>
         <a href={explorer("address",m.collateralMint)}>{m.collateral} mint ↗</a><a href={explorer("tx",m.createdSig)}>Creation memo ↗</a></div>
-      <small>YES price · computed from devnet reserves · approx{!m.fixture && " · read " + utc(Date.now() / 1000)}</small>
+      <small>YES price · computed from devnet reserves · approx{"at" in m && typeof m.at === "string" && " · read " + utc(Date.parse(m.at) / 1000)}</small>
     </header>
     {m.fixture && <p className="mx-banner">Recorded devnet fixture · 7 Dec 2026</p>}
     <div className="mx-detail"><MarketTrade key={m.pda} market={m} fixture={m.fixture}/><MarketChart market={m}/></div>

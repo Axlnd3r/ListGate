@@ -1,5 +1,5 @@
 import type { MarketDetail } from "@/lib/markets-home";
-import { explorer, number, pct, short, utc } from "./format";
+import { explorer, number, pct, short, tradeStatsUnavailable, utc } from "./format";
 
 export function MarketEvidence({ m }: { m: MarketDetail }) {
   const r = m.resolution;
@@ -31,7 +31,7 @@ export function TradeHistory({ m }: { m: MarketDetail }) {
       <td>{number(f.tokens)} {f.side.toUpperCase()}</td><td>{number(f.collateral)} {m.collateral}</td><td>{pct(f.yesPrice)}</td>
       <td><a href={explorer("address",f.trader)}>{short(f.trader)}</a> {f.team && <span className="mx-verdict">team</span>}</td>
       <td><a href={explorer("tx",f.sig)}>Tx ↗</a></td></tr>)}</tbody></table></div> :
-      <p className="mx-note">No confirmed swaps in this market yet.</p>}
+      <p className="mx-note">{tradeStatsUnavailable(m) ? "Trade history unavailable." : "No confirmed swaps in this market yet."}</p>}
     <p className="mx-note">Devnet RPC · confirmed swaps · sizes rounded to six decimals. YES price is the computed average for the fill.</p>
   </section>;
 }

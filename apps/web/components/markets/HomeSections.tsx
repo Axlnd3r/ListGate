@@ -1,11 +1,13 @@
 import type { MarketsHome, MarketCard } from "@/lib/markets-home";
 import { VERDICT_WORD } from "@/lib/assets";
 import { MarketTrade } from "@/components/MarketTrade";
+import { CoinAvatar } from "./CoinAvatar";
 import { Countdown } from "./Countdown";
 import { explorer, number, pct, question, quotePrice, statusText, utc } from "./format";
 
 export function Traction({ data }: { data: MarketsHome }) {
   const t = data.totals;
+  const partial = "partial" in t && t.partial === true;
   const latest = data.markets.map(m => m.stats.lastFill).filter(f => f !== null).sort((a,b) => b.t - a.t)[0];
   return <section aria-label="Market activity" className="mx-traction">
     <dl className="mx-metrics">{[
@@ -13,11 +15,15 @@ export function Traction({ data }: { data: MarketsHome }) {
       ["Volume", number(t.volume), t.collateral], ["Fees", number(t.fees), t.collateral]
     ].map(([label, value, unit]) => <div key={label}><dt>{label}</dt><dd>{value} <small>{unit}</small></dd></div>)}</dl>
     <div className="mx-meta"><span>{t.open} open · {t.awaiting} awaiting · {t.resolved} resolved · {t.refused} refused</span>
-      <span>Devnet RPC · read {utc(Date.parse(data.at) / 1000)}</span></div>
-    {t.trades === 0 && <p>No outside trades yet — be the first.</p>}
-    <p className="mx-note">{t.counted}</p>
-    <small>Team test trades excluded: {t.teamTrades} · RPC counts, rounded amounts</small>
-    {latest && <a className="mx-link" href={explorer("tx", latest.sig)}>Last fill · {utc(latest.t)}{latest.team ? " · team" : ""} ↗</a>}
+      {partial && <strong>Partial trade history · totals are lower bounds</strong>}
+      {!partial && t.trades === 0 && <span>No outside trades yet — be the first.</span>}
+      <span>Devnet RPC · read {utc(Date.parse(data.at) / 1000)}</span>
+      <details><summary>What is counted</summary>
+        <p className="mx-note">{t.counted}</p>
+        <p>Team test trades excluded: {t.teamTrades} · RPC counts, rounded amounts</p>
+        {latest && <a className="mx-link" href={explorer("tx", latest.sig)}>Last fill · {utc(latest.t)}{latest.team ? " · team" : ""} ↗</a>}
+      </details>
+    </div>
   </section>;
 }
 
@@ -41,11 +47,11 @@ export function Discovery({ data }: { data: MarketsHome }) {
       const open = c.markets[0];
       const delta = c.change24hPct;
       return <a key={c.pool} className="mx-coin" href={open ? `/markets/${open.pda}` : `/pool/${c.pool}`}>
-        <div className="mx-head"><span className="mx-avatar">{c.image ? <img alt="" src={c.image} loading="lazy"/> : c.symbol.slice(0, 2)}</span>
+        <div className="mx-head"><CoinAvatar image={c.image} symbol={c.symbol}/>
           <span className="mx-verdict">{VERDICT_WORD[c.verdict]}</span></div>
         <strong>{c.symbol}</strong><span>${c.priceUsd.toLocaleString("en-US", {maximumSignificantDigits: 5})}</span>
         <small>{delta === null ? "24h unavailable" : `${delta > 0 ? "▲ +" : delta < 0 ? "▼ −" : ""}${number(Math.abs(delta))}% · 24h`}</small>
-        <span className="mx-coin-foot">{open ? "YES " + pct(open.yesPrice) : "View pool"} ↗</span>
+        <span className="mx-coin-foot">{open ? "YES " + pct(open.yesPrice) : "Open a market"} ↗</span>
       </a>;
     })}</div> : <p className="mx-note">{data.boardAt ? "No coins in this board read." : "Coin board unavailable."}</p>}
     <p className="mx-note">Prices computed from Solana mainnet reserves · approx{data.boardSlot !== null && ` · slot ${data.boardSlot}`}. 24h change · <a href="https://www.coingecko.com/en/api">Data provided by CoinGecko</a>{data.boardAt && ` · ${utc(Date.parse(data.boardAt) / 1000)}`}</p>

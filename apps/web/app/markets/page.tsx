@@ -11,8 +11,8 @@ export default async function Markets() {
     <header className="mx-head"><div><div className="mx-kicker">PREDICT / pm-AMM</div><h1>TenMon Markets</h1></div>
       <span className="mx-status">Solana devnet</span></header>
     {data.fixture && <p className="mx-banner">Recorded devnet fixture · 7 Dec 2026</p>}
-    <Traction data={data}/>
     <Featured m={data.featured} fixture={data.fixture}/>
+    <Traction data={data}/>
     <Discovery data={data}/>
     <MarketList markets={data.markets}/>
     <GateNotes refusals={data.refusals}/>
