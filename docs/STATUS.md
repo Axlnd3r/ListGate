@@ -27,6 +27,7 @@ Planned submission **8 Dec 12:00 UTC** (19:00 WIB); hard close 21:00 UTC. **Go/n
 | 9g | Top up devnet SOL in the publisher | user | DONE 02:20 UTC: 5.255 SOL (+5). Room for ~500 faucet drips (0.01 SOL each, stop < 0.2) |
 | 9d | Markets on SOL-base pools, read-failure flags, review burner as team wallet | Claude | DONE on `w/claude/sprint` (64468ce); 大A market opened on devnet with the coin-price strike |
 | 9l | Submission text refreshed with 8 Dec 03:38 UTC numbers (`w/claude/submission`, 971cc1e) | Claude | PR for the user; traction numbers filled by the user at submit time |
+| 9m | Pitch video (Remotion, git-ignored `private/video/tenmon-pitch`): Julian TTS narration; intro rebuilt to the user's reference (code-built torii in still water, red sun, fog, logo, fog parts into the landing page); 9 of 10 T-20 clips placed | Claude + Astra | T-20 round 1 accepted except S07 (quote only, narration says real swap). Round 2 card on `ops` (aa1efd5): one real buy from the review burner, hard stop 08:00 UTC. That buy is a team demo trade, never traction |
 | 10 | Video and submission (U-7) | user | 8 Dec. Plan: submit early (~06:00 UTC) with GitHub + demo links, add the video link later (edits allowed until 21:00 UTC) |
 
 
