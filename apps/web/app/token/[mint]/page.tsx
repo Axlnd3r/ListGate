@@ -2,8 +2,10 @@ import { PublicKey } from "@solana/web3.js";
 import { COINGECKO_ATTRIBUTION, type CgPool } from "@tenmon/data/coingecko";
 import { PUMPSWAP_PROGRAM_ID } from "@tenmon/data/pumpswap";
 import { redirect } from "next/navigation";
+import { RealTokenCard } from "@/components/RealTokenCard";
 import { SourcedNumber } from "@/components/SourcedNumber";
 import { deps } from "@/lib/env";
+import { buildRealTokenReport } from "@/lib/realtoken-service";
 
 export const dynamic = "force-dynamic";
 
@@ -33,12 +35,14 @@ export default async function TokenPage({ params }: { params: Promise<{ mint: st
     return <main className="page"><div className="err">CoinGecko failed: {(e as Error).message}. No numbers are shown.</div></main>;
   }
   const supported = pools.filter((p) => p.dex === "pumpswap");
+  const real = await buildRealTokenReport(mint, d, pools).catch(() => null);
 
   return (
     <main className="page">
       <div className="eyebrow">Token</div>
       <h1 style={{ margin: "6px 0 4px" }}>{pools[0]?.name.split(" / ")[0] ?? "Pools for this token"}</h1>
       <p className="mono xs muted">{mint}</p>
+      {real && <RealTokenCard r={real} />}
       {pools.length === 0 ? (
         <div className="card">CoinGecko lists no Solana pools for this address.</div>
       ) : (

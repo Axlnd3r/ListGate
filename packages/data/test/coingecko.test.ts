@@ -119,3 +119,68 @@ describe("CoinGecko client", () => {
     expect(unescapeHtml("&quot;X&quot; &lt;3 &#39;y&#39; &#65;")).toBe(`"X" <3 'y' A`);
   });
 });
+
+// Shapes from live Analyst responses on 2026-12-10 (STRN, NVDAx, the BONK search), values shortened.
+describe("CoinGecko client: real-token facts", () => {
+  const client = (body: unknown) => {
+    const f = vi.fn(async () => ok(body));
+    return { f, cg: createCoinGeckoClient({ apiKey: KEY, baseUrl: "https://x", fetch: f as unknown as typeof fetch }) };
+  };
+
+  it("tokenInfo parses strings, tri-states and nulls without inventing values", async () => {
+    const { cg, f } = client({
+      data: {
+        attributes: {
+          symbol: "STRN",
+          name: "A&amp;B",
+          coingecko_coin_id: null,
+          gt_score: 59.74,
+          holders: { count: 1956, distribution_percentage: { top_10: "75.7623", "21_40": null } },
+          developer_holding_percentage: "78.55",
+          mint_authority: "no",
+          freeze_authority: "yes",
+          is_honeypot: "unknown",
+          categories: ["Meme", 7],
+        },
+      },
+    });
+    const t = await cg.tokenInfo("BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG");
+    expect(t.name).toBe("A&B");
+    expect(t.coingeckoCoinId).toBeNull();
+    expect(t.holdersCount).toBe(1956);
+    expect(t.top10Pct?.toFixed()).toBe("75.7623");
+    expect(t.devHoldingPct?.toFixed()).toBe("78.55");
+    expect([t.mintAuthority, t.freezeAuthority, t.isHoneypot]).toEqual(["no", "yes", "unknown"]);
+    expect(t.categories).toEqual(["Meme"]);
+    expect((f.mock.calls[0] as unknown as [string])[0]).toContain("/onchain/networks/solana/tokens/BbDNAy6X1B9XpSaSt6NG5HiUvbaKjkWEZLPRn5ZdcgXG/info");
+
+    const empty = client({ data: { attributes: { symbol: "X", name: "X", holders: null, gt_score: null } } });
+    const e = await empty.cg.tokenInfo("m");
+    expect([e.holdersCount, e.top10Pct, e.devHoldingPct, e.gtScore]).toEqual([null, null, null, null]);
+    expect(e.mintAuthority).toBe("unknown");
+  });
+
+  it("tokensMulti keeps long decimal reserves exactly and caps at 30 mints", async () => {
+    const { cg, f } = client({
+      data: [{ attributes: { address: "m1", symbol: "Bonk", name: "Bonk", coingecko_coin_id: "bonk", total_reserve_in_usd: "1311912.84116267868202381304344557468185675620864833" } }],
+    });
+    const list = await cg.tokensMulti(Array.from({ length: 40 }, (_, i) => `m${i}`));
+    expect(list[0]!.totalReserveUsd?.toFixed()).toBe("1311912.84116267868202381304344557468185675620864833");
+    expect((f.mock.calls[0] as unknown as [string])[0].split("/multi/")[1]!.split(",")).toHaveLength(30);
+  });
+
+  it("searchTokens returns the distinct tokens of the pools found and the pool count", async () => {
+    const { cg, f } = client({
+      data: [{}, {}, {}],
+      included: [
+        { type: "token", attributes: { address: "DezX", symbol: "Bonk", name: "Bonk", coingecko_coin_id: "bonk" } },
+        { type: "token", attributes: { address: "DNm9", symbol: "BONK", name: "bonkcoin", coingecko_coin_id: null } },
+        { type: "dex", attributes: { name: "raydium" } },
+      ],
+    });
+    const s = await cg.searchTokens("BONK");
+    expect(s.pools).toBe(3);
+    expect(s.tokens.map((t) => [t.mint, t.coingeckoCoinId])).toEqual([["DezX", "bonk"], ["DNm9", null]]);
+    expect((f.mock.calls[0] as unknown as [string])[0]).toContain("/onchain/search/pools?query=BONK&network=solana");
+  });
+});

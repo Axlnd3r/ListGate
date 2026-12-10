@@ -40,6 +40,15 @@ function fakeCg(opts: { priceFails?: boolean; cgPrice?: string } = {}): CoinGeck
     async megafilter() {
       return [];
     },
+    async tokenInfo(): Promise<never> {
+      throw new Error("not used");
+    },
+    async tokensMulti() {
+      return [];
+    },
+    async searchTokens(): Promise<never> {
+      throw new Error("not used");
+    },
     async ohlcv() {
       return { candles: [], source: "coingecko" as const, at, endpoint: "/onchain/ohlcv", exactness: "approx" as const };
     },
