@@ -243,3 +243,4 @@ Newest last. Each entry: what was decided, why, and what it replaced. Claude kee
   - Only user-facing names change. On-chain memo prefixes (`tenmon:*:v1/v2`), package names (`@tenmon/*`) and WSL paths stay, because published memos cannot change.
   - Same devnet publisher (user), so markets and traction carry over. Only one deployment may run the keeper's auto-open: ListGate starts with `KEEPER_AUTO_OPEN=0` until the user switches it.
   - Logo unchanged (user).
+- **Sprint plan approved; Claude writes the code; Vercel by dashboard import** (user: "Setuju, kamu langsung yang kerjakan, Vercel pakai cara A"). Claude works in the WSL clone `~/tenmon/review` (origin now ListGate), on `w/claude/<card>` branches, and the user merges the PRs. Claude found the clone committing with a non-noreply email; that commit was amended before any push, the clone now uses the repo's noreply identity, and every commit on both public repos was checked: noreply only.
