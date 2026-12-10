@@ -142,7 +142,7 @@ export function MarketTrade({ market: m, compact = false, fixture = false, at }:
         {compact && <QuoteLine {...other} side="no" valid={true}/>}</div>
       {(selected?.error || other?.error) && <button onClick={() => setRevision(v => v + 1)}>Refresh quote</button>}
     </>}
-    {m.status === "awaiting" && <><p>The keeper can resolve this market 45 s after expiry.</p><button disabled={disabled} onClick={() => act("resolve")}>Resolve with TenMon</button></>}
+    {m.status === "awaiting" && <><p>The keeper can resolve this market 45 s after expiry.</p><button disabled={disabled} onClick={() => act("resolve")}>Resolve with ListGate</button></>}
     {m.resolved && <><p>Resolved · {m.winner?.toUpperCase() ?? "Outcome unavailable"}</p>
       {m.winner && wallet.balances && (wallet.balances[m.winner] > 0 ? <button className="mx-primary" disabled={disabled} onClick={() => act("claim")}>Claim winnings</button> : <small>No winning tokens in this burner.</small>)}</>}
     {fixture && <small>Recorded snapshot · trading disabled</small>}

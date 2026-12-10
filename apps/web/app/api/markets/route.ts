@@ -1,4 +1,4 @@
-// GET  /api/markets                     → MarketsHome: live coins, TenMon markets with on-chain traction, refusals
+// GET  /api/markets                     → MarketsHome: live coins, ListGate markets with on-chain traction, refusals
 // POST /api/markets?pool=&strike=&dur=  → open a gated pm-AMM market on devnet (strike = multiple of spot)
 import { NotPumpSwapPoolError } from "@tenmon/data/pumpswap";
 import { GateSourceError } from "@/lib/gate-service";

@@ -2,7 +2,7 @@
 // POST /api/markets/<pda>  { action: "buy" | "trade", owner, side, amount } → unsigned buy tx (amount = collateral)
 // POST /api/markets/<pda>  { action: "sell", owner, side, amount }          → unsigned sell tx (amount = YES/NO tokens)
 // POST /api/markets/<pda>  { action: "claim", owner }               → unsigned claim tx
-// POST /api/markets/<pda>  { action: "resolve" }                    → TenMon resolves (median of 30 samples)
+// POST /api/markets/<pda>  { action: "resolve" }                    → ListGate resolves (median of 30 samples)
 import { buildClaimTx, buildSellTx, buildTradeTx, resolveMarket } from "@/lib/markets";
 import { marketDetail } from "@/lib/markets-home";
 
@@ -16,7 +16,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ pda: string }>
   if (!PK.test(pda)) return Response.json({ error: "bad market address" }, { status: 400 });
   try {
     const m = await marketDetail(pda);
-    return m ? Response.json({ market: m }) : Response.json({ error: "Not a TenMon market." }, { status: 404 });
+    return m ? Response.json({ market: m }) : Response.json({ error: "Not a ListGate market." }, { status: 404 });
   } catch (e) {
     return Response.json({ error: `Devnet read failed: ${(e as Error).message.replace(/api-key=[^&\s]+/g, "api-key=***")}` }, { status: 502 });
   }

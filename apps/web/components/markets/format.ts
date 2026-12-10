@@ -12,6 +12,6 @@ export const quotePrice = (m: MarketCard) => m.resolved ? m.winner?.toUpperCase(
 export const utc = (seconds: number) => new Date(seconds * 1000).toISOString().slice(0, 19).replace("T", " ") + " UTC";
 export const short = (address: string) => address.slice(0, 5) + "…" + address.slice(-5);
 export const explorer = (kind: "address" | "tx", id: string) => `https://explorer.solana.com/${kind}/${encodeURIComponent(id)}?cluster=devnet`;
-/** New buys are stopped: TenMon flagged the market (memo), or its live re-check fails (same rule as lib/markets-home.ts). */
+/** New buys are stopped: ListGate flagged the market (memo), or its live re-check fails (same rule as lib/markets-home.ts). */
 export const buysPaused = (m: Pick<MarketCard, "flag" | "regate">) => Boolean(m.flag) || m.regate?.ok === false;
 export const usd = (n: number) => "$" + n.toLocaleString("en-US", n < 1 ? { maximumSignificantDigits: 3 } : { maximumFractionDigits: 2 });

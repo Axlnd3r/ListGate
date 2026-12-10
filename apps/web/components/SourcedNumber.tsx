@@ -35,7 +35,7 @@ export function SourcedNumber({ s, f = "plain", text }: { s: Sourced<Decimal> | 
   );
 }
 
-/** A number computed by TenMon from labeled inputs; shows the worst input label. */
+/** A number computed by ListGate from labeled inputs; shows the worst input label. */
 export function Computed({ v, f, exactness, at }: { v: Decimal; f: Fmt; exactness: string; at: string }) {
   return (
     <span data-source="computed" data-at={at} data-exactness={exactness} title={`computed from labeled inputs\nworst input exactness: ${exactness}`}>

@@ -1,4 +1,4 @@
-// TenMon Markets resolver (DECISIONS 2026-12-07): the coin's price at 30 sample times, 15 s apart,
+// ListGate Markets resolver (DECISIONS 2026-12-07): the coin's price at 30 sample times, 15 s apart,
 // ending at the market's end, then the median. Price at a sample time = the close of the last
 // COMPLETED candle (open + period ≤ sample time), so no sample can see a price from after it.
 // YES wins when the median is strictly above the strike. Pure; no I/O.

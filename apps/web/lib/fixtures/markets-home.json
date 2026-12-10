@@ -14,7 +14,7 @@
   "fees": 0,
   "teamTrades": 6,
   "collateral": "tUSD",
-  "counted": "Confirmed pm-AMM swaps on TenMon markets (buys and sells; not faucets, deposits, claims or keeper actions), excluding the team's test wallets. Fees are pm-AMM's 2%."
+  "counted": "Confirmed pm-AMM swaps on ListGate markets (buys and sells; not faucets, deposits, claims or keeper actions), excluding the team's test wallets. Fees are pm-AMM's 2%."
  },
  "featured": {
   "id": 29805754644140,

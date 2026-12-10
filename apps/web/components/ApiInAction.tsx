@@ -1,5 +1,5 @@
 "use client";
-// "See the gate in action": tabs over one coin. Every tab is backed by a real call to TenMon's API;
+// "See the gate in action": tabs over one coin. Every tab is backed by a real call to ListGate's API;
 // the right panel shows the request, the real status and latency, and an excerpt of the real response.
 import { useEffect, useState } from "react";
 import { usd } from "@/lib/fmt";

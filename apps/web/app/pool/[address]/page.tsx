@@ -49,14 +49,14 @@ export default async function PoolPage({
       return (
         <Fail title="Not a PumpSwap pool">
           <p>{e.message}</p>
-          <p>TenMon v1 prices PumpSwap pools only, so no numbers are shown. Paste the token mint to see its pools.</p>
+          <p>ListGate v1 prices PumpSwap pools only, so no numbers are shown. Paste the token mint to see its pools.</p>
         </Fail>
       );
     if (e instanceof GateSourceError)
       return (
         <Fail title={`Data source failed: ${e.source === "rpc" ? "Solana RPC" : "CoinGecko"}`}>
           <p>{e.detail}</p>
-          <p>No numbers are shown: TenMon never falls back to stale or made-up data.</p>
+          <p>No numbers are shown: ListGate never falls back to stale or made-up data.</p>
         </Fail>
       );
     if (e instanceof BadParamsError) return <Fail title="Bad request"><p>{e.message}</p></Fail>;
@@ -137,7 +137,7 @@ export default async function PoolPage({
         <div className="small fg2" style={{ marginTop: 12 }}>
           <p>
             <b>Model.</b> PumpSwap is constant product (x·y = k) with all fees charged in the quote token. For a target move,
-            TenMon solves the exact trade size in closed form and costs four paths: <b>A</b> atomic bundle (push, read, unwind
+            ListGate solves the exact trade size in closed form and costs four paths: <b>A</b> atomic bundle (push, read, unwind
             in one transaction; only if the oracle reads spot inside it), <b>B</b> leader window (all needed samples inside one
             leader&apos;s 1.6 s), <b>C-timed</b> (push at each sample the attacker must win; arbitrage takes the loss
             Y·(s−1)²/s between), <b>C-hold</b> (keep the price off for the whole window, re-pushing each time arbitrage closes the

@@ -73,6 +73,6 @@ export function GateNotes({ refusals }: Pick<MarketsHome, "refusals">) {
     <details className="mx-panel mx-prose"><summary>Why pm-AMM</summary>
       <p>A new coin has no market makers to fill an order book. LMSR needs a subsidy for each market. Constant-product pools were designed for assets that keep trading, while outcome tokens settle at 0 or 1. A parimutuel pool gives no price until the end.</p>
       <p>PREDICT’s pm-AMM quotes both sides from one deposit as soon as a market opens. Liquidity scales with the square root of time left, L = L₀·√(T − t), following Moallemi & Robinson’s curve for outcome tokens.</p>
-      <p>TenMon caps that deposit so the estimated cost to fake the answer is at least 3× what the market can pay out.</p>
+      <p>ListGate caps that deposit so the estimated cost to fake the answer is at least 3× what the market can pay out.</p>
     </details></div>;
 }

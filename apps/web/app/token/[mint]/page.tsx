@@ -50,7 +50,7 @@ export default async function TokenPage({ params }: { params: Promise<{ mint: st
                 <th>DEX</th>
                 <th className="num">Liquidity</th>
                 <th className="num">24 h volume</th>
-                <th>TenMon v1</th>
+                <th>ListGate v1</th>
               </tr>
             </thead>
             <tbody>
@@ -84,7 +84,7 @@ export default async function TokenPage({ params }: { params: Promise<{ mint: st
         </div>
       )}
       {pools.length > 0 && supported.length === 0 ? (
-        <div className="card" style={{ marginTop: 12 }}>None of these pools is a PumpSwap pool. TenMon v1 prices PumpSwap only, so no cost is shown.</div>
+        <div className="card" style={{ marginTop: 12 }}>None of these pools is a PumpSwap pool. ListGate v1 prices PumpSwap only, so no cost is shown.</div>
       ) : null}
     </main>
   );

@@ -101,5 +101,5 @@ export const PROFILE_SHORT: Record<ProfileKind, string> = {
 export const PROFILE_LONG: Record<ProfileKind, string> = {
   KEEPER_MEDIAN: "percolator's keeper: median of 26 samples, 7 s apart. The attacker must hold the fake price ~91 s.",
   SPOT_AT_READ: "Oracle reads pool spot inside the attacker's own transaction. One atomic bundle is enough.",
-  RESOLVER_MEDIAN: "TenMon's pm-AMM resolver: median of 30 samples, 15 s apart, before the market ends. Hold ~225 s.",
+  RESOLVER_MEDIAN: "ListGate's pm-AMM resolver: median of 30 samples, 15 s apart, before the market ends. Hold ~225 s.",
 };

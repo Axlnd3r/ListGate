@@ -1,11 +1,11 @@
-// TenMon Markets (DEVNET): PREDICT pm-AMM price markets on new coins, sized and resolved by TenMon.
-//  - The deposit (LP liquidity) is capped at the gate's largest safe market under TenMon's resolver,
+// ListGate Markets (DEVNET): PREDICT pm-AMM price markets on new coins, sized and resolved by ListGate.
+//  - The deposit (LP liquidity) is capped at the gate's largest safe market under ListGate's resolver,
 //    so faking the resolution price costs at least S× what the market can pay out.
 //  - Resolution: median of the coin's price at 30 sample times 15 s apart before the end (CoinGecko
 //    15-second candles), published as an SPL Memo with the samples' hash.
-//  - Collateral: TenMon's devnet test dollar "tUSD" (the official mUSDC faucet hit a global cap; the
+//  - Collateral: ListGate's devnet test dollar "tUSD" (the official mUSDC faucet hit a global cap; the
 //    pm-AMM program accepts any SPL collateral mint — @pm-amm/sdk 0.2.0 CreateMarketInput.collateralMint).
-//  - Registry: every market TenMon creates is announced in a devnet SPL Memo by the publisher key, so
+//  - Registry: every market ListGate creates is announced in a devnet SPL Memo by the publisher key, so
 //    the list is rebuilt from chain, not from a private database.
 // Mainnet is never written. All amounts here are devnet test units.
 import "server-only";
@@ -40,7 +40,7 @@ export function collateralSymbol(mint: string): string {
 }
 export const TUSD_DECIMALS = 6;
 export const MAX_DEPOSIT = 250; // tUSD; also bounded by the gate
-export const MIN_DEPOSIT = 5; // below this TenMon refuses to open the market
+export const MIN_DEPOSIT = 5; // below this ListGate refuses to open the market
 const SWAP_FEE = 0.02; // pm-AMM: 2% on the collateral leg
 
 export function devnetConnection(): Connection {
@@ -106,7 +106,7 @@ export interface MarketRecord {
   trades15m?: number | null; // the pool's trades in the 15 minutes before creation (CoinGecko)
 }
 
-/** A market TenMon refused to open: the gate found no safe size (published as evidence, costs no rent). */
+/** A market ListGate refused to open: the gate found no safe size (published as evidence, costs no rent). */
 export interface RefusalRecord {
   pool: string;
   sym: string;
@@ -128,9 +128,9 @@ export interface ResolutionRecord {
 }
 
 /**
- * TenMon flagged an open market: the gate, re-run on the pool now, says faking the resolution costs less than what
+ * ListGate flagged an open market: the gate, re-run on the pool now, says faking the resolution costs less than what
  * the market can pay out (verdict FAIL: faking it pays; e.g. the coin was dumped after the market opened).
- * Published as a memo; from then on TenMon builds no new buys for it (sells and claims stay open). Sticky.
+ * Published as a memo; from then on ListGate builds no new buys for it (sells and claims stay open). Sticky.
  * A WARN (cost between 1× and S× the payout) is shown as a warning and never stops buys.
  */
 export interface FlagRecord {
@@ -192,7 +192,7 @@ export async function registry(force = false): Promise<Registry> {
       // v1 flags (8 Dec 02:48–03:10 UTC) measured today's distance to the strike, which drops to zero near the
       // strike in any binary market; they are ignored. v2 measures the move priced at open (see regateMarket).
       const m = kv(memo);
-      // Signatures come newest first: overwrite so the earliest flag (when TenMon first saw it) is kept.
+      // Signatures come newest first: overwrite so the earliest flag (when ListGate first saw it) is kept.
       // Only FAIL stops buys. Flags with verdict=WARN (8 Dec 03:2x UTC, before this rule) are ignored.
       if (m.pda && m.verdict === "FAIL") flags.set(m.pda, { pda: m.pda, cost: m.cost ?? "0", safe: m.safe ?? "0", vault: m.vault ?? "0", slot: Number(m.slot ?? 0), sig: s.signature, at: s.blockTime ?? null });
     }
@@ -215,7 +215,7 @@ export interface MarketView extends MarketRecord {
   collateralMint: string;
   collateral: string; // "tUSD" | "mUSDC"
   resolution: ResolutionRecord | null;
-  flag: FlagRecord | null; // TenMon's re-check found the market unsafe (no new buys)
+  flag: FlagRecord | null; // ListGate's re-check found the market unsafe (no new buys)
 }
 
 /** The on-chain market name is a fixed byte array (UTF-8, zero-padded), not a string. */
@@ -284,9 +284,9 @@ export async function getMarket(pda: string): Promise<MarketView | null> {
 /**
  * The gate's headline assumes other traders push a faked price back within seconds. A new coin usually trades
  * on one pool, so there is no other market to arbitrage against: the correction can only come from traders on
- * that pool. TenMon therefore uses the headline only when the pool had at least ACTIVE_TRADES_15M trades in its
+ * that pool. ListGate therefore uses the headline only when the pool had at least ACTIVE_TRADES_15M trades in its
  * last 15 minutes (CoinGecko), about one per 15-second resolver sample (an assumed threshold, not measured).
- * Otherwise the pool is "quiet" and TenMon prices the case where nobody corrects it: one push, held for the
+ * Otherwise the pool is "quiet" and ListGate prices the case where nobody corrects it: one push, held for the
  * whole window, which costs what faking a single spot read costs.
  */
 export const ACTIVE_TRADES_15M = Number(process.env.ACTIVE_TRADES_15M ?? 60);
@@ -310,7 +310,7 @@ async function pricedGate(
 /**
  * The gate re-run for an open market at today's liquidity (mainnet read-only). The market was sized so faking
  * its resolution cost ≥ S× the payout at creation; liquidity can leave afterwards (a dev dump drains the pool),
- * so TenMon checks again. ok = cost now / S ≥ what the market can pay out now (its vault).
+ * so ListGate checks again. ok = cost now / S ≥ what the market can pay out now (its vault).
  */
 export interface Regate {
   at: string; // ISO time of the read
@@ -392,7 +392,7 @@ export async function flagMarket(pda: string, r: Regate): Promise<string | null>
 const usdText = (n: number) => (n >= 1 ? n.toFixed(2) : n.toPrecision(3));
 
 function pausedMessage(costUsd: string, safeUsd: string, vault: string): string {
-  return `TenMon stopped new buys on this market: re-checked now, faking its resolution costs about $${costUsd} (estimate), so the largest safe market is $${safeUsd}, below the ${vault} tUSD it can pay out. Sells and claims stay open.`;
+  return `ListGate stopped new buys on this market: re-checked now, faking its resolution costs about $${costUsd} (estimate), so the largest safe market is $${safeUsd}, below the ${vault} tUSD it can pay out. Sells and claims stay open.`;
 }
 
 /** Buys stop once a market is flagged (memo) or its live re-check fails. A failed read alone never blocks. */
@@ -470,8 +470,8 @@ export async function createGatedMarket(p: { pool: string; strikeMult: number; d
   if (!(p.durationSecs >= 360 && p.durationSecs <= 24 * 3600)) throw new RangeError("Duration must be 6 minutes to 24 hours.");
   if (!(p.strikeMult > 0.5 && p.strikeMult < 2 && p.strikeMult !== 1)) throw new RangeError("Strike must be within ±50% of the current price.");
 
-  // 1. The coin's current price (one read of the pool), then the gate under TenMon's resolver profile.
-  await assertPublisherReserve(devnet(), CREATE_FLOOR_SOL, "TenMon's devnet wallet is low on SOL for market rent. Try again later.");
+  // 1. The coin's current price (one read of the pool), then the gate under ListGate's resolver profile.
+  await assertPublisherReserve(devnet(), CREATE_FLOOR_SOL, "ListGate's devnet wallet is low on SOL for market rent. Try again later.");
   const pre = await buildGateReport({ pool: p.pool, profile: "RESOLVER_MEDIAN", stake: { kind: "perps", positionLimitUsd: "1" } }, deps());
   const pp = pre.report.input.pool;
   // The gate prices moves of the pool's BASE price (its spot = quoteReserve / baseReserve × quote USD).
@@ -497,7 +497,7 @@ export async function createGatedMarket(p: { pool: string; strikeMult: number; d
   const sym = symbolOf(resolverGate.cgPool?.name, reversed);
   if (deposit < MIN_DEPOSIT) {
     const why = basis === "quiet" ? ` The pool is quiet (${trades15m ?? "unknown"} trades in 15 min), so nobody may push a faked price back.` : "";
-    throw new MarketRefused(`TenMon refuses: faking this resolution costs only $${usdText(cost.toNumber())}, so even a $${MIN_DEPOSIT} market would not be safe.${why}`, {
+    throw new MarketRefused(`ListGate refuses: faking this resolution costs only $${usdText(cost.toNumber())}, so even a $${MIN_DEPOSIT} market would not be safe.${why}`, {
       cost: usdText(cost.toNumber()), safe: usdText(safe.toNumber()), targetBps: String(coinMoveBps), sym, basis, trades15m: String(trades15m ?? "na"),
     });
   }
@@ -730,12 +730,12 @@ export async function balancesFor(ownerB58: string, pda: string | null): Promise
   return { sol: lamports / 1e9, tusd: ui(0), yes: pda ? ui(1) : 0, no: pda ? ui(2) : 0 };
 }
 
-// ── resolve with TenMon's median and publish the evidence ──
+// ── resolve with ListGate's median and publish the evidence ──
 
 export async function resolveMarket(pda: string): Promise<ResolutionRecord> {
   const reg = await registry(true);
   const rec = reg.markets.find((m) => m.pda === pda);
-  if (!rec) throw new RangeError("Not a TenMon market.");
+  if (!rec) throw new RangeError("Not a ListGate market.");
   const done = reg.resolutions.get(pda);
   if (done) return done;
   const c = pm();
