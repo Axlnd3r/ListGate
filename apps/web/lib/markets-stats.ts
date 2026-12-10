@@ -1,8 +1,8 @@
-// Traction of TenMon Markets, read from Solana devnet (no database): every pm-AMM swap on a market is a
+// Traction of ListGate Markets, read from Solana devnet (no database): every pm-AMM swap on a market is a
 // transaction that touches the market account. A trade is a transaction whose logs say
 // "Program log: Instruction: Swap"; its direction and size come from the trader's token-balance changes,
 // and the fee from the protocol DAO's collateral account (the DAO receives 50% of pm-AMM's 2% fee).
-// Wallets used by the TenMon team for testing are listed below and kept out of the headline numbers.
+// Wallets used by the ListGate team for testing are listed below and kept out of the headline numbers.
 import "server-only";
 import { PROTOCOL_DAO } from "@pm-amm/sdk";
 import { PublicKey, type ParsedTransactionWithMeta, type TokenBalance } from "@solana/web3.js";

@@ -1,6 +1,6 @@
 // Everything the /markets pages need, in one call (the data contract for the Markets UI, card T-18).
-// Coins come from TenMon's live board of the newest PumpSwap pools (mainnet reads); markets, trades and
-// resolutions come from Solana devnet (pm-AMM accounts and TenMon's memo registry). No database.
+// Coins come from ListGate's live board of the newest PumpSwap pools (mainnet reads); markets, trades and
+// resolutions come from Solana devnet (pm-AMM accounts and ListGate's memo registry). No database.
 import "server-only";
 import type { Board, BoardRow } from "./board";
 import { getUniverse } from "./board";
@@ -30,7 +30,7 @@ export interface LiveCoin {
   cost10Usd: number; // cost to push +10% under the keeper median
   maxSafeUsd: number;
   slot: number;
-  markets: { pda: string; yesPrice: number | null; secondsLeft: number }[]; // its open TenMon markets
+  markets: { pda: string; yesPrice: number | null; secondsLeft: number }[]; // its open ListGate markets
 }
 
 export type MarketStatus = "open" | "awaiting" | "resolved";
@@ -44,7 +44,7 @@ export interface MarketCard extends MarketView {
   regateError?: string;
 }
 
-/** New buys are stopped: TenMon flagged the market (memo), or the re-check now fails (same rule in components/markets/format.ts). */
+/** New buys are stopped: ListGate flagged the market (memo), or the re-check now fails (same rule in components/markets/format.ts). */
 const buysPaused = (m: Pick<MarketCard, "flag" | "regate">) => Boolean(m.flag) || m.regate?.ok === false;
 
 const REGATE_TIMEOUT_MS = 8000;
@@ -165,7 +165,7 @@ export async function marketsHome(): Promise<MarketsHome> {
       ...t,
       collateral: collaterals.length === 1 ? collaterals[0]! : collaterals.join(" + ") || "tUSD",
       ...(stats.some((x) => x.error) ? { partial: true as const } : {}),
-      counted: "Confirmed pm-AMM swaps on TenMon markets (buys and sells; not faucets, deposits, claims or keeper actions), excluding the team's test wallets. Fees are pm-AMM's 2%. Traders = distinct wallets; a burner wallet is free to create, so one person can appear as several.",
+      counted: "Confirmed pm-AMM swaps on ListGate markets (buys and sells; not faucets, deposits, claims or keeper actions), excluding the team's test wallets. Fees are pm-AMM's 2%. Traders = distinct wallets; a burner wallet is free to create, so one person can appear as several.",
     },
     featured,
     coins: (board?.rows ?? []).slice(0, 24).map((r) => coinOf(r, open)),

@@ -93,7 +93,7 @@ export function keeperMedian(): OracleProfile {
 }
 
 /**
- * TenMon's pm-AMM resolver (TenMon Markets, DECISIONS 2026-12-07): the coin's last traded price at
+ * ListGate's pm-AMM resolver (ListGate Markets, DECISIONS 2026-12-07): the coin's last traded price at
  * 30 sample times 15 s apart before the market's end (CoinGecko 15-second candles), median of the 30.
  * An attacker must hold 16 samples, so about 225 s. (The PLAN's first design used 20 s spacing.)
  */

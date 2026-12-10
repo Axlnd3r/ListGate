@@ -1,4 +1,4 @@
-// TenMon's market keeper (DEVNET): resolves markets that have ended and keeps a few markets open on the
+// ListGate's market keeper (DEVNET): resolves markets that have ended and keeps a few markets open on the
 // newest coins on the live board, each sized (or refused) by the gate. It runs after page views (throttled per
 // server instance) and from POST /api/keeper (for a scheduler). Every action is an on-chain transaction from the
 // publisher; refusals are published as memos so the gate's "no" is visible too.

@@ -8,7 +8,7 @@ export const maxDuration = 60;
 export default async function Markets() {
   const data = await marketsHome();
   return <>
-    <header className="mx-head"><div><div className="mx-kicker">PREDICT / pm-AMM</div><h1>TenMon Markets</h1></div>
+    <header className="mx-head"><div><div className="mx-kicker">PREDICT / pm-AMM</div><h1>ListGate Markets</h1></div>
       <span className="mx-status">{data.fixture ? "Recorded devnet fixture" : "Solana devnet"}</span></header>
     <Featured m={data.featured} fixture={data.fixture} at={data.at}/>
     <Traction data={data}/>

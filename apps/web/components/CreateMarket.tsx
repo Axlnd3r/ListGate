@@ -1,5 +1,5 @@
 "use client";
-// "Open a gated market" on a coin's page: TenMon sizes the pm-AMM deposit by what faking the resolution
+// "Open a gated market" on a coin's page: ListGate sizes the pm-AMM deposit by what faking the resolution
 // would cost, or refuses. DEVNET, test dollars.
 import { useState } from "react";
 
@@ -41,7 +41,7 @@ export function CreateMarket({ pool, symbol }: { pool: string; symbol: string })
   return (
     <div>
       <p className="small fg2" style={{ marginTop: 0 }}>
-        Open a PREDICT pm-AMM market on {symbol} on Solana devnet. TenMon caps its liquidity so that faking the resolution
+        Open a PREDICT pm-AMM market on {symbol} on Solana devnet. ListGate caps its liquidity so that faking the resolution
         price costs at least 3× what the market can pay out, and refuses when no safe size exists.
       </p>
       <div className="label sm muted" style={{ marginTop: 12 }}>Will {symbol} be above</div>

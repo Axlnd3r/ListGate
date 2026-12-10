@@ -24,7 +24,7 @@ export function PublishButton({ query }: { query: string }) {
   return (
     <div>
       <p className="small fg2" style={{ marginTop: 0 }}>
-        TenMon re-reads the pool, recomputes on the server, and writes the verdict with the sha256 of its exact inputs to
+        ListGate re-reads the pool, recomputes on the server, and writes the verdict with the sha256 of its exact inputs to
         Solana devnet (SPL Memo).
       </p>
       <button className="btn" onClick={publish} disabled={busy}>
@@ -42,7 +42,7 @@ export function PublishButton({ query }: { query: string }) {
           <p className="mono xs muted" style={{ margin: "0 0 6px", wordBreak: "break-all" }}>{res.memo}</p>
           <a
             className="xs"
-            download={`tenmon-inputs-${res.hash.slice(0, 12)}.json`}
+            download={`listgate-inputs-${res.hash.slice(0, 12)}.json`}
             href={`data:application/json;charset=utf-8,${encodeURIComponent(res.canonicalInput)}`}
           >
             Download inputs → sha256 must equal the hash

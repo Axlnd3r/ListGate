@@ -188,7 +188,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
               <span className="l2">in action</span>
             </h2>
             <p data-reveal style={{ ["--d" as string]: "150ms" }}>
-              Click around. Every panel is a live call to TenMon&apos;s API for a real coin, with the real response and latency.
+              Click around. Every panel is a live call to ListGate&apos;s API for a real coin, with the real response and latency.
             </p>
           </div>
           <ApiInAction coins={rows.slice(0, 4).map((r) => ({ address: r.address, symbol: r.symbol, image: r.image }))} />

@@ -10,7 +10,7 @@ const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-mono", displ
 
 export const metadata: Metadata = {
   icons: { icon: "/tenmon-logo.png" },
-  title: "TenMon — know what it costs to fake a price",
+  title: "ListGate — know what it costs to fake a price",
   description:
     "Every new Solana coin, read from mainnet and priced: the cheapest way to fake its price, PASS / WARN / FAIL, and the largest market it can safely back.",
 };
@@ -20,9 +20,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="en" className={`${sans.variable} ${mono.variable}`}>
       <body>
         <header className="top">
-          <a className="logo" href="/" aria-label="TenMon home">
+          <a className="logo" href="/" aria-label="ListGate home">
             <img src="/tenmon-logo.png" alt="" width="36" height="36" />
-            <span>TENMON</span>
+            <span>LISTGATE</span>
           </a>
           <nav className="navbox">
             <a href="/markets">Markets</a>
@@ -30,7 +30,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             <a className="hide-sm" href="/#coverage">Coverage</a>
             <a className="hide-sm" href="/#board">Board</a>
             <a className="hide-sm" href="/#api">API</a>
-            <a className="hide-sm" href="https://github.com/Axlnd3r/TenMon">GitHub</a>
+            <a className="hide-sm" href="https://github.com/Axlnd3r/ListGate">GitHub</a>
             <CitrineButton href="/#check">Check a coin</CitrineButton>
           </nav>
         </header>
@@ -41,7 +41,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
               <div>
                 <div className="logo sm">
                   <img src="/tenmon-logo.png" alt="" width="28" height="28" />
-                  TENMON
+                  LISTGATE
                 </div>
                 <p>The gate before a market lists a coin.</p>
               </div>

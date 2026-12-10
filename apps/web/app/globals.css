@@ -1,4 +1,4 @@
-/* TenMon — after codex.io (live site, studied 2026-12-07): a framed dark page, hairline grid cells,
+/* ListGate — after codex.io (live site, studied 2026-12-07): a framed dark page, hairline grid cells,
    two-tone headlines, one citrine signal, Geist + JetBrains Mono, and motion that reveals
    (blur → sharp, rise, glare sweep, bracket ticker, auto-advancing accordion). */
 :root {
@@ -415,7 +415,7 @@ pre.memo b { color: var(--citrine); font-weight: 600; }
 .qbox pre { margin: 0; padding: 14px 20px 20px; font: 12.5px/1.7 var(--mono); color: #d6d6d6; overflow-x: auto; white-space: pre; max-height: 360px; }
 .jk { color: #79c0ff; } .js { color: #8ce99a; } .jn { color: #ffb86b; } .jl { color: #ff8fa3; }
 
-/* ── TenMon Markets ── */
+/* ── ListGate Markets ── */
 .mk-how { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--hair); border-bottom: 1px solid var(--hair); }
 .mk-how > div { padding: 18px 20px 20px 0; }
 .mk-how > div + div { border-left: 1px solid var(--hair); padding-left: 20px; }

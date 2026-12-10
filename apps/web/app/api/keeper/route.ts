@@ -1,4 +1,4 @@
-// POST /api/keeper  (Authorization: Bearer $KEEPER_SECRET) → run TenMon's market keeper once and report.
+// POST /api/keeper  (Authorization: Bearer $KEEPER_SECRET) → run ListGate's market keeper once and report.
 // Page views already run it after the response (throttled); this endpoint is for a scheduler. Devnet only.
 import { runKeeper } from "@/lib/keeper";
 
