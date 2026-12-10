@@ -1,5 +1,25 @@
 # STATUS (kept by Claude)
 
+## Sprint to the CoinGecko deadline (from 2026-12-10; see DECISIONS 2026-12-10)
+
+Entry: **ListGate**, track Trading & Financial Markets. Hard close 15 Dec 23:59:59 UTC; planned submission **15 Dec 12:00 UTC**. Repo `Axlnd3r/ListGate` (full history pushed 10 Dec; `main` a65ed51, `ops` 70a77fd). TenMon repo and site frozen for the Solana entry. Plan is a DRAFT until the user approves it.
+
+| Order | Work | Who | Target (UTC) | State |
+|---|---|---|---|---|
+| L-0 | Repo `Axlnd3r/ListGate` with full history; local `origin` = ListGate, `tenmon` = TenMon | user + Claude | 10 Dec | DONE |
+| L-0b | Rulesets on ListGate (`main`: PR only, no deletion, no force-push; `ops`: no deletion, no force-push) | user | 10 Dec | TODO |
+| L-0c | Vercel project `listgate` (root `apps/web`, same env as `tenmon`, plus `KEEPER_AUTO_OPEN=0`) | user (or Claude after `vercel login` in WSL) | 10 Dec | TODO |
+| L-1 | Rebrand, user-facing only: title, header, meta, README name, video name. Memo prefixes, `@tenmon/*` and paths stay | ? | 10–11 Dec | TODO |
+| L-2 | **Real-token check** (the new, separate feature built from 9 Dec). From CoinGecko: listed coin for this mint (`/coins/solana/contract/{mint}`, token info `coingecko_coin_id`), tokens with the same or look-alike ticker (`/onchain/search/pools` + base tokens), mint/freeze authority, holder count and top-10 share (token info, `top_holders`), pool age. Deterministic rules, every row with source and time; the verdict says "matches the CoinGecko-listed token", never "safe". Issuer-controlled tokens (xStocks: mint and freeze authority are normal) are labelled, not failed | ? | 11–12 Dec | TODO |
+| L-3 | Agent interface: `GET /api/check?mint=&size_usd=` (real-token check + cost to fake + max safe size) and an MCP tool `listgate_check` over it | ? | 12 Dec | TODO |
+| L-4 | Trader framing: home "check a token before you size a position"; token page leads with the three answers (real? fair? cost to fake vs your size) | ? | 13 Dec | TODO |
+| L-5 | README to the track list: setup, `.env.example`, "How CoinGecko API is used", "How Solana is used", 2–4 screenshots, "Started as TenMon (Solana entry, link); built from 9 Dec: …"; attribution checked against brand.coingecko.com | Claude | 13 Dec | TODO |
+| L-6 | Video ≤ 3 min (Remotion project reused) | Claude + user | 14 Dec | TODO |
+| L-7 | Submit (form: repo, video, pitch, CoinGecko role, Solana use, team X handles, feedback) | user | 15 Dec 12:00 | TODO |
+| opt | Only if L-1..L-5 are done by 13 Dec 18:00 UTC: recovery meter (measured price recovery from CoinGecko trades + 15 s candles) or xStocks premium vs a reference price | — | — | GATED |
+
+Checked live 10 Dec with the Analyst key: `/onchain/networks/solana/tokens/{mint}/info` returns `coingecko_coin_id`, `gt_score`, holders (count, top-10 %), mint/freeze authority, `is_honeypot`; `/top_holders` and `/coins/solana/contract/{mint}` answer. Search "NVDAx" also returns "NVDA - Backpack Securities" (another issuer) and unrelated tokens: the look-alike rule must separate other issuers from copies.
+
 ## Sprint to the Solana deadline (from 2026-12-07; see DECISIONS 2026-12-07)
 
 Planned submission **8 Dec 12:00 UTC** (19:00 WIB); hard close 21:00 UTC. **Go/no-go: MET** on 7 Dec 06:20 UTC (live at https://tenmon-pink.vercel.app). Remaining (8 Dec): merge T-18, production check, visual pass if approved, record the video, submit. PR #8 (SOL-base pools) merged 01:14 UTC.
