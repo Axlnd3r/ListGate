@@ -232,3 +232,14 @@ Newest last. Each entry: what was decided, why, and what it replaced. Claude kee
 - **"Traders" are distinct wallets**, and a burner is free to create, so one person can appear as several. Said in "What is counted".
 - **Buys stop only when faking would pay (FAIL); WARN is a warning** (Claude, after PILLY at 03:23 UTC). Markets open with their deposit right at cost ÷ 3, so a 10% dip in liquidity gave WARN (cost $214 vs 80 tUSD, still 2.7×) and stopped buys on a market where faking still loses money. Only FAIL (cost below the payout) is flagged; flag memos with `verdict=WARN` are ignored. The page shows "thin margin" for WARN.
 
+
+## 2026-12-10
+
+- **Solana entry submitted; focus moves to the CoinGecko Long Tail track** (user). Deadline 15 Dec 23:59:59 UTC (listing API), winners 22 Dec. Criteria in order: usefulness, CoinGecko data at work, execution from the README, Solana integration, design and 3-minute demo; lens "are the numbers right, and is the risk handled?". An existing project needs "a new, clearly separate feature built from 1 Dec", described in the README.
+- **One project, one track** (rule text on all five Long Tail tracks). The user wanted both Trading and AI Agents; Claude recommended one entry: GoldenRules-style token checks for agents are crowded (RugCheck, GoPlus, Solana Tracker, several MCP servers) and appear in the AI Agents track's own example ideas, while TenMon's cost-to-fake vs position size has no Solana equivalent found. User: "maksimalkan potensi TenMon dulu". A second project (GoldenRules for Solana xStocks, AI Agents track) stays an option only if time is left, in its own repo, after asking the sponsor.
+- **Rebrand for the CoinGecko entry: ListGate, repo `Axlnd3r/ListGate`** (user). Rules:
+  - `Axlnd3r/TenMon` and https://tenmon-pink.vercel.app are frozen as submitted to Solana (bug fixes only), so the Solana judges see what was submitted.
+  - ListGate carries the full git history (the commits are the proof it was built from 2 Dec) and its README says plainly that it started as TenMon and links the Solana entry. Nothing hides the link.
+  - Only user-facing names change. On-chain memo prefixes (`tenmon:*:v1/v2`), package names (`@tenmon/*`) and WSL paths stay, because published memos cannot change.
+  - Same devnet publisher (user), so markets and traction carry over. Only one deployment may run the keeper's auto-open: ListGate starts with `KEEPER_AUTO_OPEN=0` until the user switches it.
+  - Logo unchanged (user).
