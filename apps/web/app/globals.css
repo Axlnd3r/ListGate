@@ -481,3 +481,8 @@ pre.memo b { color: var(--citrine); font-weight: 600; }
   .rt-rows .rt-detail { grid-column: 2; }
   .rt-sum { font-size: 19px; }
 }
+
+/* Narrow screens: let grid items shrink below their content width, and let wide content
+   (code, tables) scroll inside its own box instead of widening the page. */
+.bento > *, .apis > *, .trio > *, .cov > *, .who > *, .heroGrid > *, .foot-grid > *, .sechd > * { min-width: 0; }
+.apis pre, .cellx pre { max-width: 100%; overflow-x: auto; }
