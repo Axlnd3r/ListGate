@@ -27,11 +27,11 @@ export function MarketEvidence({ m }: { m: MarketDetail }) {
         <EvidenceRow label="Strike" value={"$" + (r?.strike || m.strike)} source={r ? memo : "Devnet creation memo · recorded strike · " + created}/>
         {r && <><EvidenceRow label="Median" value={"$" + r.median} source={memo + ". Computed from CoinGecko candle closes."}/>
           <EvidenceRow label="Samples" value={String(r.n)} source={memo}/>
-          <EvidenceRow label="Outcome" value={r.outcome.toUpperCase()} source={memo}/>
+          <EvidenceRow label="Outcome" value={r.outcome === "none" ? "No result (thin data: " + (r.refused?.candles ?? "?") + " candle(s), up to " + Math.round((r.refused?.maxAgeSec ?? 0) / 60) + " min old)" : r.outcome.toUpperCase()} source={r.outcome === "none" ? "Devnet refusal memo (tenmon:noresolve:v1) · ListGate does not resolve on thin data" : memo}/>
           <EvidenceRow label="Samples sha256" value={r.samplesHash || "Unavailable"} source={memo}/></>}
         <EvidenceRow label="Sample spacing" value="15 s" source={"Resolver configuration · exact interval for this market ending " + utc(m.end)}/>
       </dl>
-      <small className="mx-source">{r ? <><a href={explorer("tx",r.sig)}>Resolution memo ↗</a> · <a href={`/verify/${r.sig}`}>Re-run this resolution</a></> : m.resolved ? "Memo unavailable" : "Awaiting resolution memo"} · Devnet RPC · {read}</small>
+      <small className="mx-source">{r ? <><a href={explorer("tx",r.sig)}>Resolution memo ↗</a> · <a href={`/verify/${r.sig}`}>{r.outcome === "none" ? "Re-run this refusal" : "Re-run this resolution"}</a></> : m.resolved ? "Memo unavailable" : "Awaiting resolution memo"} · Devnet RPC · {read}</small>
     </section></div>;
 }
 

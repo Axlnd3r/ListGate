@@ -30,6 +30,7 @@ export default async function RefusalsPage() {
   const bySym = new Map((reg?.markets ?? []).map((m) => [m.pda, m]));
   const refusals = [...(reg?.refusals ?? [])].sort((a, b) => (b.at ?? 0) - (a.at ?? 0));
   const flags = [...(reg?.flags.values() ?? [])].sort((a, b) => (b.at ?? 0) - (a.at ?? 0));
+  const noResolve = [...(reg?.resolutions.values() ?? [])].filter((r) => r.outcome === "none");
 
   return (
     <main className="page">
@@ -108,6 +109,37 @@ export default async function RefusalsPage() {
                           </tr>
                         );
                       })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </section>
+          <section style={{ paddingTop: 16 }}>
+            <div className="card">
+              <h3>Resolutions refused ({noResolve.length})</h3>
+              <p>
+                From 11 Dec 2026: when the pool (almost) stopped trading before a market ended, its 30 samples reuse one or a
+                few stale CoinGecko candles and the median protects nothing. ListGate then picks no winner and publishes the
+                refusal (memo <span className="mono">tenmon:noresolve:v1</span>). Rule: at most 3 distinct candles, or a candle
+                5+ minutes older than its sample, with fewer than the 16 the median needs (a policy, not a measurement).
+                pm-AMM has no void outcome, so such a market stays unresolved. The Bichon market of 8 Dec was resolved
+                before this rule, on one stale candle; its re-run carries a thin-data warning.
+              </p>
+              {noResolve.length === 0 ? <p className="small">None yet.</p> : (
+                <div className="vscroll">
+                  <table className="vtable">
+                    <thead><tr><th>Market</th><th>Distinct candles</th><th>Oldest sample age</th><th>Strike</th><th /></tr></thead>
+                    <tbody>
+                      {noResolve.map((r) => (
+                        <tr key={r.sig}>
+                          <td><a href={`/markets/${r.pda}`}>{bySym.get(r.pda)?.sym ?? short(r.pda)}</a></td>
+                          <td>{r.refused?.candles ?? "—"}</td>
+                          <td>{r.refused ? `${Math.round(r.refused.maxAgeSec / 60)} min` : "—"}</td>
+                          <td>${r.strike}</td>
+                          <td><a className="rerun" href={`/verify/${r.sig}`}>Re-run</a></td>
+                        </tr>
+                      ))}
                     </tbody>
                   </table>
                 </div>

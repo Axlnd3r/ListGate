@@ -29,7 +29,7 @@ export function MarketList({ markets, at, fixture }: Pick<MarketsHome, "markets"
         : <span className="mx-status" data-live={m.status === "open" && !fixture}>{statusText[m.status]}</span>}</div>
       <h3>{question(m)}</h3>
       <Probability market={m}/>
-      <div className="mx-card-time">{m.resolved ? "Outcome · " + (m.winner?.toUpperCase() ?? "Unavailable") : <Countdown market={m} fixture={fixture}/>}</div>
+      <div className="mx-card-time">{m.resolved ? "Outcome · " + (m.winner?.toUpperCase() ?? "Unavailable") : m.resolution?.outcome === "none" ? "No result · data too thin to resolve" : <Countdown market={m} fixture={fixture}/>}</div>
       <dl><div><dt>Volume</dt><dd>{tradeStatsUnavailable(m) ? "Unavailable" : number(m.stats.volume) + " " + m.collateral}</dd></div>
         <div><dt>Cost to fake</dt><dd>${m.cost}</dd></div></dl>
     </a><RerunLinks m={m}/></div>)}</div>
@@ -42,5 +42,5 @@ export function MarketList({ markets, at, fixture }: Pick<MarketsHome, "markets"
 export function RerunLinks({ m }: { m: Pick<MarketCard, "createdSig" | "flag" | "resolution"> }) {
   return <small className="mx-rerun">Re-run: <a href={`/verify/${m.createdSig}`}>gate sizing</a>
     {m.flag && <> · <a href={`/verify/${m.flag.sig}`}>flag</a></>}
-    {m.resolution && <> · <a href={`/verify/${m.resolution.sig}`}>resolution</a></>}</small>;
+    {m.resolution && <> · <a href={`/verify/${m.resolution.sig}`}>{m.resolution.outcome === "none" ? "refusal to resolve" : "resolution"}</a></>}</small>;
 }
