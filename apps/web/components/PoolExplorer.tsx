@@ -1,6 +1,7 @@
 "use client";
 import { D, type ProfileKind, type Verdict } from "@tenmon/core";
-import { useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
+import { cardFlips, flipParts } from "@/lib/flips";
 import { usd } from "@/lib/fmt";
 import { PROFILE_LONG, PROFILE_SHORT, SAFETY, evaluate, fromSnapshot, profileOf, type PoolSnapshot } from "@/lib/snapshot";
 import { coinBands, coinIsQuote, type Band } from "@/lib/coin";
@@ -41,6 +42,9 @@ export function PoolExplorer({ snap, initialProfile, initialSize }: { snap: Pool
   const perTarget = useMemo(() => TARGETS.map((m) => evaluate(pool, profile, m, sizeD)), [pool, profile, size]); // eslint-disable-line
   const overall = worstOf(perTarget.map((p) => p.v));
   const maxSafe = perTarget.reduce((m, p) => (p.v.maxSafeUsd.lt(m) ? p.v.maxSafeUsd : m), perTarget[0]!.v.maxSafeUsd);
+  // What flips the verdict: ~60 re-runs of the gate, so it follows the slider a beat behind instead of blocking it.
+  const flipSize = useDeferredValue(size);
+  const flips = useMemo(() => flipParts(cardFlips(pool, profileOf(profile), new D(flipSize), TARGETS)), [pool, profile, flipSize]);
   const sel = perTarget[TARGETS.indexOf(target)]!;
   const head = sel.range.headline;
   // Low case: nobody trades against the push, so holding costs only the round trip (= one atomic bundle).
@@ -139,6 +143,9 @@ export function PoolExplorer({ snap, initialProfile, initialSize }: { snap: Pool
                 ? "Nothing at stake."
                 : `Weakest move: ${overall.targetMoveBps / 100}%. Faking it costs ${overall.ratio.toSignificantDigits(3).toFixed()}× what it wins. Bar: ${SAFETY.toFixed()}×.`}
             </div>
+            <p className="xs" style={{ margin: "8px 0 0", color: "var(--fg2)" }} data-source="computed" title="Found by re-running the gate on this pool read (bisection), not by a formula. Depth = both reserves scaled down together.">
+              <b>What flips it:</b> {flips.join(" · ")}
+            </p>
           </div>
           <div>
             <div className="kv">

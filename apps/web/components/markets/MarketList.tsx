@@ -23,7 +23,7 @@ export function MarketList({ markets, at, fixture }: Pick<MarketsHome, "markets"
       <div className="mx-tabs" aria-label="Filter markets">{(["open", "awaiting", "resolved", "all"] as const).map(s =>
         <button key={s} aria-pressed={s === filter} onClick={() => setFilter(s)}>{s === "all" ? "All" : statusText[s]}</button>)}</div>
     </div>
-    <div className="mx-market-grid">{rows.map(m => <a key={m.pda} className="mx-market-card" href={`/markets/${m.pda}`}>
+    <div className="mx-market-grid">{rows.map(m => <div key={m.pda} className="mx-card-wrap"><a className="mx-market-card" href={`/markets/${m.pda}`}>
       <div className="mx-head"><div className="mx-card-symbol"><CoinAvatar image={m.image} symbol={m.sym}/><strong>{m.sym}</strong><small className="mx-pool">pool {short(m.pool)}</small></div>{m.status === "open" && buysPaused(m)
         ? <span className="mx-status" data-alert="true" title="The gate fails at today's liquidity; new buys are stopped">Gate fails · buys stopped</span>
         : <span className="mx-status" data-live={m.status === "open" && !fixture}>{statusText[m.status]}</span>}</div>
@@ -32,8 +32,15 @@ export function MarketList({ markets, at, fixture }: Pick<MarketsHome, "markets"
       <div className="mx-card-time">{m.resolved ? "Outcome · " + (m.winner?.toUpperCase() ?? "Unavailable") : <Countdown market={m} fixture={fixture}/>}</div>
       <dl><div><dt>Volume</dt><dd>{tradeStatsUnavailable(m) ? "Unavailable" : number(m.stats.volume) + " " + m.collateral}</dd></div>
         <div><dt>Cost to fake</dt><dd>${m.cost}</dd></div></dl>
-    </a>)}</div>
+    </a><RerunLinks m={m}/></div>)}</div>
     {!rows.length && <div className="mx-empty">No markets in this view.</div>}
     <small className="mx-source">Devnet RPC · read {utc(Date.parse(at)/1000)} · odds approx</small>
   </section>;
+}
+
+/** Links to /verify for every record this market has on chain: the gate sizing, a flag, the resolution. */
+export function RerunLinks({ m }: { m: Pick<MarketCard, "createdSig" | "flag" | "resolution"> }) {
+  return <small className="mx-rerun">Re-run: <a href={`/verify/${m.createdSig}`}>gate sizing</a>
+    {m.flag && <> · <a href={`/verify/${m.flag.sig}`}>flag</a></>}
+    {m.resolution && <> · <a href={`/verify/${m.resolution.sig}`}>resolution</a></>}</small>;
 }

@@ -205,6 +205,9 @@ importers:
       '@tenmon/data':
         specifier: workspace:*
         version: link:../../packages/data
+      '@tenmon/verify':
+        specifier: workspace:*
+        version: link:../../packages/verify
       next:
         specifier: 16.4.6
         version: 16.4.6(@types/node@24.19.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)

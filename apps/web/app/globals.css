@@ -486,3 +486,16 @@ pre.memo b { color: var(--citrine); font-weight: 600; }
    (code, tables) scroll inside its own box instead of widening the page. */
 .bento > *, .apis > *, .trio > *, .cov > *, .who > *, .heroGrid > *, .foot-grid > *, .sechd > * { min-width: 0; }
 .apis pre, .cellx pre { max-width: 100%; overflow-x: auto; }
+
+/* ── verify and refusals ── */
+.vstatus { display: inline-block; font: 500 clamp(28px, 5vw, 48px)/1 var(--sans); letter-spacing: -0.03em; }
+.toast .vstatus { font: 500 13px/1.4 var(--mono); letter-spacing: 0.05em; }
+.vstatus.VERIFIED { color: var(--fg); }
+.vstatus.FAILED { color: var(--citrine); }
+.vstatus.PRE_EVIDENCE, .vstatus.NO_EVIDENCE, .vstatus.UNSUPPORTED { color: var(--dim); }
+.vscroll { max-width: 100%; overflow-x: auto; }
+.vtable td, .vtable th { padding: 10px 12px; vertical-align: top; }
+.vtable td.mono, .vtable td.memo { white-space: normal; word-break: break-all; min-width: 96px; }
+.vtable td.bad { color: var(--citrine); }
+.vpre { white-space: pre-wrap; word-break: break-all; background: #121212; border: 1px solid var(--hair); padding: 12px; margin: 8px 0 0; max-height: 320px; overflow: auto; color: var(--fg2); }
+.rerun { font: 500 11px/1.4 var(--mono); letter-spacing: 0.04em; color: var(--dim); text-decoration: underline; text-underline-offset: 3px; }

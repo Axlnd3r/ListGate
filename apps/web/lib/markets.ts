@@ -30,7 +30,8 @@ import type { Persisted } from "./evidence-core";
 import { coinIsQuote } from "./coin";
 import { chartClient, deps } from "./env";
 import { buildGateReport, type GateParams, type GateResult } from "./gate-service";
-import { MEMO_PROGRAM_ID, publisher } from "./publish";
+import { LISTGATE_PUBLISHER } from "@tenmon/verify/report";
+import { MEMO_PROGRAM_ID, publisher, publisherAddress } from "./publish";
 
 export const PM_AMM_PROGRAM_ID = new PublicKey("GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y");
 export const TUSD_MINT = new PublicKey(process.env.TUSD_MINT ?? "6F41BwZgTNcxXSdr6i2mGsW2gWqtnhBN7zVahNxjvoUF");
@@ -164,7 +165,8 @@ let regCache: (Registry & { t: number }) | null = null;
 
 export async function registry(force = false): Promise<Registry> {
   if (!force && regCache && Date.now() - regCache.t < 15_000) return regCache;
-  const sigs = await devnet().getSignaturesForAddress(publisher().publicKey, { limit: 1000 }, "confirmed");
+  // Reading the registry needs only the publisher's public address, not its secret key.
+  const sigs = await devnet().getSignaturesForAddress(new PublicKey(publisherAddress() ?? LISTGATE_PUBLISHER), { limit: 1000 }, "confirmed");
   const markets: MarketRecord[] = [];
   const resolutions = new Map<string, ResolutionRecord>();
   const refusals: RefusalRecord[] = [];

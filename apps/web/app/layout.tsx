@@ -27,6 +27,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           </a>
           <nav className="navbox">
             <a href="/markets">Markets</a>
+            <a className="hide-sm" href="/verify">Verify</a>
+            <a className="hide-sm" href="/refusals">Refusals</a>
             <a className="hide-sm" href="/#gate">Gate</a>
             <a className="hide-sm" href="/#coverage">Coverage</a>
             <a className="hide-sm" href="/#board">Board</a>
