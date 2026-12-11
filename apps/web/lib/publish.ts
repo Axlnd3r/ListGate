@@ -10,23 +10,14 @@ import {
   TransactionInstruction,
   sendAndConfirmTransaction,
 } from "@solana/web3.js";
-import type { GateReport, ProfileKind } from "@tenmon/core";
+import { verdictMemo, type GateReport, type ProfileKind } from "@tenmon/core";
 
 export const MEMO_PROGRAM_ID = new PublicKey("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr");
 
+/** The verdict memo. The format lives in core so `pnpm verify` and the tests use the same text. */
 export function memoText(report: GateReport, profile: ProfileKind): string {
-  const o = report.overall;
-  return [
-    "tenmon:v1",
-    `verdict=${o.verdict}`,
-    `hash=${report.assumptionsHash}`,
-    `pool=${report.input.pool.address}`,
-    `slot=${report.input.pool.slot}`,
-    `profile=${profile}`,
-    `target_bps=${o.targetMoveBps}`,
-    `max_safe_usd=${o.maxSafeUsd.toFixed(2)}`,
-    `S=${o.safetyFactor.toFixed()}`,
-  ].join(" ");
+  if (report.input.profile.kind !== profile) throw new RangeError("profile does not match the report.");
+  return verdictMemo(report);
 }
 
 export function publisher(): Keypair {

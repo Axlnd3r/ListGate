@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { PublicKey, type Connection } from "@solana/web3.js";
-import { D, sha256Hex } from "@tenmon/core";
+import { D, canonicalJson, parseGateInput, runGate, sha256Hex, verdictMemo, verifyVerdict } from "@tenmon/core";
 import { CoinGeckoError, type CoinGeckoClient } from "@tenmon/data/coingecko";
 import { describe, expect, it } from "vitest";
 import { BadParamsError, GateSourceError, buildGateReport, parseParams } from "../lib/gate-service";
@@ -115,5 +115,24 @@ describe("gate service", () => {
     expect(() => params(`pool=${POOL}&profile=FOO`)).toThrow(BadParamsError);
     expect(() => params(`pool=abc`)).toThrow(BadParamsError);
     expect(() => params(`pool=${POOL}&size=-5`)).toThrow(BadParamsError);
+  });
+});
+
+describe("re-run from the canonical input (mainnet fixture, slot 478403810)", () => {
+  it.each([
+    ["keeper median, perps $1,000", `pool=${POOL}`],
+    ["spot at read, perps $5,000", `pool=${POOL}&profile=SPOT_AT_READ&size=5000`],
+    ["resolver median, pm vault 40", `pool=${POOL}&profile=RESOLVER_MEDIAN&stake=pm&vault=40&strike=0.000012`],
+  ])("%s: parse(canonical) re-encodes identically and gives the same report and memo", async (_n, q) => {
+    const r = await buildGateReport(params(q), { cg: fakeCg(), conn: fakeConn(), now: () => new Date(at) });
+    const parsed = parseGateInput(r.canonicalInput);
+    expect(canonicalJson(parsed)).toBe(r.canonicalInput);
+    const again = runGate(parsed);
+    expect(canonicalJson({ ...again, input: null })).toBe(canonicalJson({ ...r.report, input: null }));
+    const memo = verdictMemo(r.report);
+    expect(verdictMemo(again)).toBe(memo);
+    const v = verifyVerdict({ memoText: memo, canonical: r.canonicalInput });
+    expect(v.hashOk).toBe(true);
+    expect(v.mismatches).toEqual([]);
   });
 });

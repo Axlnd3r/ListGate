@@ -48,8 +48,14 @@ export function resolveFromCandles(
     if (!pick) throw new RangeError(`No completed candle before sample time ${at}; cannot resolve.`);
     samples.push({ at, price: new D(String(pick.c)), candleT: pick.t });
   }
-  const prices = samples.map((s) => s.price).sort((a, b) => a.cmp(b));
-  const mid = Math.floor(prices.length / 2);
-  const median = prices.length % 2 ? prices[mid]! : prices[mid - 1]!.plus(prices[mid]!).div(2);
+  const median = medianOf(samples.map((s) => s.price));
   return { samples, median, strike, outcome: median.gt(strike) ? "yes" : "no" };
+}
+
+/** Median of a non-empty list; for an even count, the mean of the two middle values. */
+export function medianOf(values: Decimal[]): Decimal {
+  if (values.length === 0) throw new RangeError("median of an empty list.");
+  const prices = [...values].sort((a, b) => a.cmp(b));
+  const mid = Math.floor(prices.length / 2);
+  return prices.length % 2 ? prices[mid]! : prices[mid - 1]!.plus(prices[mid]!).div(2);
 }

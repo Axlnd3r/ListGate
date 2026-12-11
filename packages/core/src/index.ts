@@ -8,3 +8,5 @@ export * from "./types";
 export * from "./verdict";
 export * from "./resolver";
 export * from "./realtoken";
+export * from "./parse";
+export * from "./verify";
