@@ -4,6 +4,10 @@
   "private": true,
   "type": "module",
   "description": "Re-run a ListGate devnet record from its public evidence, with no keys.",
+  "exports": {
+    "./report": "./src/report.ts",
+    "./net": "./src/net.ts"
+  },
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
