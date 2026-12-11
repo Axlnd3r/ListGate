@@ -164,6 +164,16 @@ pnpm verify --file <evidence.json>         # offline, for a file you have
 3. rebuilds every Decimal from it and recomputes the record with this repo's code;
 4. prints each memo number next to its re-run, and exits 0 only if all of them match.
 
+Records from 11 Dec 2026 that anyone can re-run now:
+
+| Record | Devnet tx | What the memo says |
+|---|---|---|
+| Verdict | [`2GR3hQm9…`](https://explorer.solana.com/tx/2GR3hQm9nrmmM9BiKFD9S9AjKHWNzpyWZtPv1KxNmvEbZ6jsqqLWEf3e3JZ4y3agJnmJwyQ6Z6iSSDKvag8k1e3C?cluster=devnet) | Figure/SOL pool at mainnet slot 480,028,573, keeper median, $1,000: WARN, max safe $603.73 |
+| Market | [`pdKPHHRQ…`](https://explorer.solana.com/tx/pdKPHHRQED5V1RoQEV12ci25pCGPeDAkfRotXpfvZbc3MBnqRnW4Qzfhn1FKy1m8g4xRtFngCmWRib3V8w726FT?cluster=devnet) | AU79, active pool (1,580 trades in 15 min): faking the resolution costs $8,452.15, deposit capped at 250 tUSD |
+| Resolution | [`PAYFdn5M…`](https://explorer.solana.com/tx/PAYFdn5Mqq41mq7LQAFgE7vSQ6sYJBpz9hmRAT7hk8xHePSfPee2HUkaXM8TrNDkuGJzM4FhTbjcmScNib2j2Uc?cluster=devnet) | the same market: 30-sample median $0.59982914, below the $0.6316 strike, so NO |
+
+Each one ran `VERIFIED` with no environment variables on 11 Dec. The resolution check also re-derives its 30 samples from the stored CoinGecko candles.
+
 If one digit of the stored input is changed, the hash no longer matches and the check fails. If the evidence was produced by another commit, it says so. Code: [`packages/core/src/parse.ts`](packages/core/src/parse.ts), [`verify.ts`](packages/core/src/verify.ts), [`packages/verify/`](packages/verify/).
 
 **Records before 11 Dec cannot be re-run, and `pnpm verify` says so** ("published before evidence storage: only the hash is on chain; inputs were not kept"). Their inputs were returned once, at publish time, and not kept. Resolution memo v1 also holds only a 128-bit prefix of its samples hash.
