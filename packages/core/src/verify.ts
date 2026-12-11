@@ -297,3 +297,51 @@ export function verifyResolution(p: { memoText: string; canonical: string; candl
   }
   return { hashOk: h.ok, hashBits: bits, hashNote, memoFields: f, recomputed, samplesFromCandles, candleData, checks, mismatches: finish(checks, extra) };
 }
+
+export interface MeasureCheck {
+  hashOk: boolean;
+  memoFields: Record<string, string>;
+  recomputed: { pools: number; trades: number; window: string } | null;
+  checks: Check[];
+  mismatches: string[];
+  error?: string;
+}
+
+/**
+ * A `tenmon:measure:v1` memo against its stored dataset (apps/web/lib/measure-core.ts `Dataset`): the hash, the
+ * number of pools, the number of trades and the window (first–last trade, unix seconds). The per-pool return
+ * times are recomputed on /measured from the same dataset; this check pins what the memo itself claims.
+ */
+export function verifyMeasure(p: { memoText: string; canonical: string }): MeasureCheck {
+  const memo = parseMemo(p.memoText);
+  if (!memo || memo.prefix !== "tenmon:measure:v1") throw new RangeError("not a measurement memo (tenmon:measure:v1).");
+  const f = memo.fields;
+  const h = hashCheck(f.hash, p.canonical);
+  const fail = (error: string): MeasureCheck => ({ hashOk: h.ok, memoFields: f, recomputed: null, checks: [h], mismatches: finish([h], ["input"]), error });
+  let data: unknown;
+  try {
+    data = JSON.parse(p.canonical);
+  } catch {
+    return fail("not valid JSON");
+  }
+  const pools = (data as { version?: unknown; pools?: unknown }).pools;
+  if ((data as { version?: unknown }).version !== 1 || !Array.isArray(pools)) return fail("expected a version 1 dataset with pools");
+  let trades = 0;
+  let first = Infinity;
+  let last = -Infinity;
+  for (const [i, pool] of pools.entries()) {
+    const list = (pool as { trades?: unknown }).trades;
+    if (!Array.isArray(list)) return fail(`pools[${i}].trades: expected an array`);
+    for (const t of list) {
+      const at = Date.parse(String((t as { block_timestamp?: unknown }).block_timestamp)) / 1000;
+      if (!Number.isFinite(at)) return fail(`pools[${i}]: a trade without a valid block_timestamp`);
+      trades++;
+      if (at < first) first = at;
+      if (at > last) last = at;
+    }
+  }
+  if (trades === 0) return fail("no trades in the dataset");
+  const recomputed = { pools: pools.length, trades, window: `${first}-${last}` };
+  const checks = [h, check("pools", f.pools, String(recomputed.pools)), check("trades", f.trades, String(recomputed.trades)), check("window", f.window, recomputed.window)];
+  return { hashOk: h.ok, memoFields: f, recomputed, checks, mismatches: finish(checks, canonicalJson(data) === p.canonical ? [] : ["canonical_form"]) };
+}

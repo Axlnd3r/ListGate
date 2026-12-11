@@ -16,6 +16,7 @@ import {
   sha256Hex,
   verifyGateRecord,
   verifyResolution,
+  verifyMeasure,
   noResolveMemo,
   verdictMemo,
   verifyVerdict,
@@ -233,5 +234,37 @@ describe("noresolve: a refusal to resolve on thin data", () => {
     const m = noResolveMemo({ pda: "X", strike: strike.toFixed(), samples: r.samples, periodSec: 15, spacing: 15 });
     const v = verifyResolution({ memoText: m, canonical: samplesCanonical(r.samples), candles: fresh });
     expect(v.mismatches).toEqual(["thin data (ListGate refuses)"]);
+  });
+});
+
+describe("verifyMeasure", () => {
+  const trade = (iso: string) => ({ block_timestamp: iso, block_number: 1, kind: "buy", price_to_in_usd: "1" });
+  const data = {
+    version: 1,
+    params: { pushBps: 500, activeTrades15m: 60, minLiquidityUsd: 3000, tailSec: 60 },
+    boardAt: "2026-12-11T00:00:00.000Z",
+    pools: [
+      { address: "A", readAt: "2026-12-11T00:10:00.000Z", trades: [trade("2026-12-11T00:00:05Z"), trade("2026-12-11T00:01:00Z")] },
+      { address: "B", readAt: "2026-12-11T00:10:00.000Z", trades: [trade("2026-12-11T00:02:00Z")] },
+    ],
+  };
+  const canonical = canonicalJson(data);
+  const t0 = Date.parse("2026-12-11T00:00:05Z") / 1000;
+  const t1 = Date.parse("2026-12-11T00:02:00Z") / 1000;
+  const memo = `tenmon:measure:v1 hash=${sha256Hex(canonical)} pools=2 trades=3 window=${t0}-${t1}`;
+
+  it("hash, pools, trades and window all match", () => {
+    const v = verifyMeasure({ memoText: memo, canonical });
+    expect(v.mismatches).toEqual([]);
+    expect(v.recomputed).toEqual({ pools: 2, trades: 3, window: `${t0}-${t1}` });
+  });
+
+  it("a dropped trade changes the hash and the count", () => {
+    const fewer = canonicalJson({ ...data, pools: [data.pools[0], { ...data.pools[1], trades: [] }] });
+    expect(verifyMeasure({ memoText: memo, canonical: fewer }).mismatches).toEqual(expect.arrayContaining(["hash", "trades", "window"]));
+  });
+
+  it("rejects what is not a dataset", () => {
+    expect(verifyMeasure({ memoText: memo, canonical: "[]" }).error).toMatch(/version 1 dataset/);
   });
 });
