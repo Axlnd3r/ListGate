@@ -184,3 +184,24 @@ describe("CoinGecko client: real-token facts", () => {
     expect((f.mock.calls[0] as unknown as [string])[0]).toContain("/onchain/search/pools?query=BONK&network=solana");
   });
 });
+
+describe("poolTrades", () => {
+  const block = { block_timestamp: "2026-12-11T00:00:00Z", block_number: 4 };
+  it("keeps the base USD execution field for each direction and caches the read time", async () => {
+    const f = vi.fn(async () => ok({ data: ["buy", "sell"].map(kind => ({
+      attributes: { ...block, kind, price_to_in_usd: "2", price_from_in_usd: "3" },
+    })) }));
+    const cg = createCoinGeckoClient({ apiKey: KEY, baseUrl: "https://example.test", fetch: f });
+    const result = await cg.poolTrades("P");
+    expect(result.value).toEqual([{ ...block, kind: "buy", price_to_in_usd: "2" },
+      { ...block, kind: "sell", price_from_in_usd: "3" }]);
+    expect(result).toMatchObject({ source: "coingecko", exactness: "approx", note: "/onchain/networks/solana/pools/P/trades" });
+    expect((await cg.poolTrades("P")).at).toBe(result.at);
+    expect(f).toHaveBeenCalledTimes(1);
+  });
+  it("rejects a missing price instead of silently omitting the execution", async () => {
+    const cg = createCoinGeckoClient({ apiKey: KEY, baseUrl: "https://example.test",
+      fetch: async () => ok({ data: [{ attributes: { ...block, kind: "buy" } }] }) });
+    await expect(cg.poolTrades("P")).rejects.toBeInstanceOf(CoinGeckoError);
+  });
+});

@@ -1,0 +1,9 @@
+.measurement { width: min(100%, 74rem); min-width: 0; margin-inline: auto; box-sizing: border-box; overflow-wrap: anywhere; }
+.measurement h2 { margin-top: 2rem; }
+.measurement p { margin-block: 1rem; max-width: 75ch; }
+.measure-table { max-width: 100%; overflow-x: auto; }
+.measurement table { border-collapse: collapse; white-space: nowrap; }
+.measurement th, .measurement td { padding: .55rem; text-align: left; border-bottom: 1px solid currentColor; }
+.measurement figure { margin: 1.5rem 0; max-width: 40rem; }
+.measurement svg { width: 100%; height: auto; }
+.measurement svg text { fill: currentColor; font-size: 12px; }

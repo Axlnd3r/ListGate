@@ -43,7 +43,14 @@ function tradeCount(a: Record<string, unknown>, window: "m15" | "h1"): number | 
   return t && Number.isFinite(n) ? n : null;
 }
 
+// Raw execution fields used by the measurement. Default token orientation is base.
+export type CgTrade = { block_timestamp: string; block_number: number } & (
+  | { kind: "buy"; price_to_in_usd: string }
+  | { kind: "sell"; price_from_in_usd: string }
+);
+
 export interface CoinGeckoClient {
+  poolTrades?(pool: string): Promise<Sourced<CgTrade[]>>;
   tokenPools(mint: string): Promise<CgPool[]>;
   pool(address: string): Promise<CgPool>;
   tokenPriceUsd(mint: string): Promise<Sourced<Decimal>>;
@@ -178,7 +185,7 @@ export function createCoinGeckoClient(opts: {
   fetch?: typeof fetch;
   now?: () => Date;
   ttlMs?: number;
-}): CoinGeckoClient {
+}): CoinGeckoClient & Required<Pick<CoinGeckoClient, "poolTrades">> {
   const f = opts.fetch ?? fetch;
   const now = opts.now ?? (() => new Date());
   const ttl = opts.ttlMs ?? 60_000;
@@ -245,6 +252,26 @@ export function createCoinGeckoClient(opts: {
   }
 
   return {
+    // https://docs.coingecko.com/reference/pool-trades-contract-address
+    // One default page: up to 300 trades in 24 hours, base orientation.
+    async poolTrades(pool) {
+      const { body, at, endpoint } = await get(`/networks/solana/pools/${encodeURIComponent(pool)}/trades`);
+      const rows = (body as { data?: unknown } | null)?.data;
+      if (!Array.isArray(rows)) throw new CoinGeckoError(200, endpoint, "Missing trades array.");
+      const value = rows.map((row): CgTrade => {
+        const a = row?.attributes;
+        const price = a?.kind === "buy" ? a.price_to_in_usd : a?.price_from_in_usd;
+        if (!a || !["buy", "sell"].includes(a.kind) || typeof price !== "string" || !dec(price)?.gt(0)
+          || !Number.isSafeInteger(a.block_number) || typeof a.block_timestamp !== "string"
+          || !Number.isFinite(Date.parse(a.block_timestamp))) {
+          throw new CoinGeckoError(200, endpoint, "Invalid trade in pool response.");
+        }
+        const block = { block_timestamp: a.block_timestamp, block_number: a.block_number };
+        return a.kind === "buy" ? { ...block, kind: "buy", price_to_in_usd: price }
+          : { ...block, kind: "sell", price_from_in_usd: price };
+      });
+      return { value, at, source: "coingecko", exactness: "approx", note: endpoint };
+    },
     async tokenPools(mint) {
       const { body, at, endpoint } = await get(`/networks/solana/tokens/${encodeURIComponent(mint)}/pools?include=dex`);
       const data = (body as { data?: RawPool[] }).data ?? [];
