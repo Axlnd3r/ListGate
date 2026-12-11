@@ -1,13 +1,13 @@
 # AGENTS.md: rules for any AI agent working on ListGate
 
-**ListGate** is the product (formerly **TenMon**, 3–8 Dec 2026; see the README). Internal names keep the old spelling on purpose: on-chain memo prefixes (`tenmon:*`), package names (`@tenmon/*`) and `TENMON_*` environment variables. Published memos cannot change, and a rename this late is not worth the risk.
+**ListGate** is the product (formerly **TenMon**, 4–8 Dec 2026; see the README). Internal names keep the old spelling on purpose: on-chain memo prefixes (`tenmon:*`), package names (`@tenmon/*`) and `TENMON_*` environment variables. Published memos cannot change, and a rename this late is not worth the risk.
 
 ## Who works here
 
 - **One agent** (Claude) writes the code, the docs and the reports.
 - **The user** decides; owns every account and key; merges branches into `main`; is the only one who deploys, posts or submits.
 
-The multi-worker process of 3–8 Dec (three CLI workers, task cards, the `ops` branch) is retired. Its files are kept in `docs/archive/` for transparency.
+The multi-worker process of 4–8 Dec (three CLI workers, task cards, the `ops` branch) is retired. Its files are kept in `docs/archive/` for transparency.
 
 ## Read first, in this order
 

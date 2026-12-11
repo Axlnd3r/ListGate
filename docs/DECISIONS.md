@@ -1,4 +1,4 @@
-> Historical design notes from TenMon (3–8 Dec 2026). Current behaviour is described in README.md.
+> Historical design notes from TenMon (2–8 Dec 2026). Current behaviour is described in README.md.
 
 # Decision log
 
