@@ -26,6 +26,7 @@ The production branch is `main`. Branch pushes create Preview deployments. For t
 | `MAINNET_RPC_URL` | **yes** (the URL carries a key) | pool reads, read only | e.g. your Helius mainnet URL |
 | `DEVNET_RPC_URL` | no (unless it carries a key) | publish, markets, keeper | `https://api.devnet.solana.com` or a devnet provider URL; must contain `devnet` |
 | `PUBLISHER_SECRET_KEY` | **yes** | publish, markets, keeper, `/markets` | the devnet publisher keypair as a JSON array of 64 numbers |
+| `EVIDENCE_GITHUB_TOKEN` | **yes** | stored evidence for `pnpm verify` | fine-grained token, Contents read/write on the evidence repo only (section 5) |
 | `KEEPER_SECRET` | **yes** | `POST /api/keeper` (the scheduler) | a long random string, e.g. `openssl rand -hex 32` |
 | `KEEPER_AUTO_OPEN` | no | keeper | `0` (see section 3) |
 | `TUSD_MINT` | no | markets | empty = default devnet test-USD mint |
@@ -66,7 +67,16 @@ Or, with the Solana CLI: `solana balance 6ZRPW2RFyk9Qt8Hvhi61i6ay4HLNxsys1b1CkuB
 
 From milestone M1 the app stores each published input file (the "evidence") in git, so anyone can re-run a verdict. Each evidence write is a commit. **A commit to a repo connected to Vercel triggers a deployment**, so the evidence must not land where Vercel builds.
 
-**Option A (recommended): a separate evidence repo.** Create an empty public repo, e.g. `Axlnd3r/listgate-evidence`, and do **not** import it into Vercel. Set `EVIDENCE_REPO` to it (M1). Its commits can never trigger a ListGate deployment, and nothing below needs testing.
+**Option A (chosen, 11 Dec): a separate evidence repo.** [`Axlnd3r/listgate-evidence`](https://github.com/Axlnd3r/listgate-evidence) is public and is **not** imported into Vercel, so its commits can never trigger a ListGate deployment. To turn evidence storage on:
+
+1. GitHub → Settings → Developer settings → Fine-grained tokens → **Generate new token**.
+   - Repository access: **Only select repositories** → `Axlnd3r/listgate-evidence`.
+   - Permissions: **Contents: Read and write**, nothing else.
+   - Expiry: a short one is fine, e.g. 30 days.
+2. Put the token in Vercel as `EVIDENCE_GITHUB_TOKEN` (secret), and in your local `.env` if you publish locally. `EVIDENCE_REPO` and `EVIDENCE_BRANCH` default to `Axlnd3r/listgate-evidence` and `main`.
+3. Redeploy, publish one verdict, and check that the response shows `evidence.persisted: true` and that the file appears in the repo.
+
+Without the token, records still publish, and each response reports `evidence: { persisted: false, reason }`.
 
 **Option B: branch `data` in this repo.** Vercel offers two switches. The docs do not say how either behaves on a branch that has no `apps/web` folder (an orphan evidence branch), so **test once before relying on it**:
 
@@ -83,7 +93,7 @@ From milestone M1 the app stores each published input file (the "evidence") in g
    - the command runs inside the Root Directory, which does not exist on an orphan branch;
    - a cancelled build still counts as a deployment.
 
-Option A avoids both unknowns, so it is the recommended path.
+Option A avoids both unknowns, which is why it was chosen.
 
 ## 6. Check the deployment
 

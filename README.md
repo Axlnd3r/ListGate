@@ -142,13 +142,31 @@ Code: [`packages/data/src/coingecko/`](packages/data/src/coingecko/). Endpoint a
 
 ## Re-run any verdict
 
-Each published verdict writes this memo to devnet:
+Every record ListGate publishes on devnet carries a sha256 hash in its memo:
+- verdicts (`tenmon:v1 … hash=…`);
+- markets (`tenmon:market:v2`);
+- re-check flags and refusals (`hash=` from 11 Dec);
+- resolutions (`tenmon:resolve:v2 … samples=…`, the hash of the 30 price samples).
 
-`tenmon:v1 verdict=… hash=<sha256 of canonical inputs> pool=… slot=… max_safe_usd=… S=3`
+From 11 Dec 2026 the exact input behind each record is stored in the public repo [`Axlnd3r/listgate-evidence`](https://github.com/Axlnd3r/listgate-evidence) at `evidence/<kind>/<hash>.json`. For a resolution, that includes the CoinGecko candles it was read from.
 
-At publish time, the page offers the exact inputs file, and `sha256sum` of that file equals the hash ([`publish.ts`](apps/web/lib/publish.ts), [`canonical.ts`](packages/core/src/canonical.ts)). Example: [devnet tx 547jahmH…](https://explorer.solana.com/tx/547jahmHPYxNgsPiZHDSmUneaWVs4B7JMbs7dKTaXaef362NEMo7nuiqLMCrPNHZcfzpmqnTik4NqoVQV4pys5EQ?cluster=devnet).
+Anyone can re-run a record with no key and no account:
 
-**Not yet:** the inputs are not stored after publishing, and a resolution memo keeps only the first 32 hex characters of its samples' hash. So no verdict published so far can be re-run from public data. Storing every published input and a keyless `pnpm verify <signature>` are the next items of this sprint.
+```bash
+pnpm install --frozen-lockfile
+pnpm verify <devnet-signature>             # memo from the chain, input from the evidence repo
+pnpm verify --file <evidence.json>         # offline, for a file you have
+```
+
+`pnpm verify` does the following:
+1. reads the transaction from public devnet RPC and checks it was signed by ListGate's publisher `6ZRPW2RFyk9Qt8Hvhi61i6ay4HLNxsys1b1CkuB7Rg12`;
+2. fetches the evidence file and hashes the stored input;
+3. rebuilds every Decimal from it and recomputes the record with this repo's code;
+4. prints each memo number next to its re-run, and exits 0 only if all of them match.
+
+If one digit of the stored input is changed, the hash no longer matches and the check fails. If the evidence was produced by another commit, it says so. Code: [`packages/core/src/parse.ts`](packages/core/src/parse.ts), [`verify.ts`](packages/core/src/verify.ts), [`packages/verify/`](packages/verify/).
+
+**Records before 11 Dec cannot be re-run, and `pnpm verify` says so** ("published before evidence storage: only the hash is on chain; inputs were not kept"). Their inputs were returned once, at publish time, and not kept. Resolution memo v1 also holds only a 128-bit prefix of its samples hash.
 
 ## Measured, not assumed
 
@@ -167,7 +185,7 @@ pnpm install --frozen-lockfile
 pnpm typecheck && pnpm test
 ```
 
-The tests need no keys. On 11 Dec 2026 they ran 94 passed and 3 skipped: core 58, data 18 (1 skipped), web 18 (2 skipped). The skipped ones are live tests. They include hand-computed vectors, property tests, and fixtures recorded from mainnet.
+The tests need no keys. On 11 Dec 2026 they ran 148 passed and 3 skipped: core 93, verify 11, data 18 (1 skipped), web 26 (2 skipped). The skipped ones are live tests. They include hand-computed vectors, property tests, and fixtures recorded from mainnet.
 
 To run the app, copy [`.env.example`](.env.example) to `apps/web/.env.local` and fill in at least `COINGECKO_API_KEY`, `COINGECKO_BASE_URL` and `MAINNET_RPC_URL`. Never commit it. Each variable is explained in the file. Then:
 
@@ -184,6 +202,7 @@ Publishing and ListGate Markets also need `DEVNET_RPC_URL` and `PUBLISHER_SECRET
 - **New for Long Tail (from 9 Dec):**
   - **Real-token check** (10 Dec, [`d9bc90c`](https://github.com/Axlnd3r/ListGate/commit/d9bc90c)): a separate feature driven by CoinGecko token data.
   - **Repo clean-up for judges** (11 Dec): `.env.example` matched to the code, an honest RPC footer, Node 22/24 test fixes, and a deploy guide.
+  - **Re-run any record** (11 Dec): stored evidence for every devnet record, memo v2 with full hashes, and a keyless `pnpm verify`.
 
 ## What ListGate does not catch
 
