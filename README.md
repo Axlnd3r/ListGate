@@ -197,7 +197,7 @@ Two numbers in the model are assumptions today, and the app labels them `assumed
 - arbitrage closes a pushed price within one slot (`DEFAULT_ARB_CLOSE_SEC`, [`scenarios.ts`](packages/core/src/scenarios.ts));
 - a pool with at least 60 trades in 15 minutes counts as busy (`ACTIVE_TRADES_15M`, [`markets.ts`](apps/web/lib/markets.ts)).
 
-Measuring both from CoinGecko's on-chain trade data is planned for this sprint. Until then, the labels stay `assumed`.
+Open `/measured` on the running app to see the latest dataset committed by the devnet publisher. ListGate verifies the stored trades against the memo and recomputes return times for busy and quiet pools. The page displays results only after verification. Execution prices and second-resolution timestamps limit what this observation can establish about arbitrage within a slot.
 
 ## Setup
 
