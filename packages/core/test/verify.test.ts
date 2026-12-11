@@ -16,6 +16,7 @@ import {
   sha256Hex,
   verifyGateRecord,
   verifyResolution,
+  noResolveMemo,
   verdictMemo,
   verifyVerdict,
   type GateInput,
@@ -196,5 +197,41 @@ describe("verifyResolution", () => {
     const v = verifyResolution({ memoText: memoV2, canonical, candles: other });
     expect(v.samplesFromCandles).toBe(false);
     expect(v.mismatches).toContain("samples_from_candles");
+  });
+});
+
+describe("noresolve: a refusal to resolve on thin data", () => {
+  const END = 1_765_400_000;
+  const strike = new D("0.00004151");
+  // Bichon-like: the last candle closed 86 minutes before the end, at an outlier print.
+  const last = END - 86 * 60 - 15;
+  const thin = [...Array.from({ length: 20 }, (_, i) => ({ t: last - (20 - i) * 15, c: 0.00008 })), { t: last, c: 0.0714 }];
+  const res = resolveFromCandles(thin, END, strike);
+  const canonical = samplesCanonical(res.samples);
+  const memo = noResolveMemo({ pda: "X", strike: strike.toFixed(), samples: res.samples, periodSec: 15, spacing: 15 });
+
+  it("the memo names the reason and the counts, and has no outcome", () => {
+    expect(memo).toMatch(/^tenmon:noresolve:v1 pda=X reason=thin_data candles=1 max_age=5160 median=0\.0714 strike=0\.00004151 n=30 spacing=15 source=coingecko-15s samples=[0-9a-f]{64}$/);
+    expect(parseMemo(memo)!.fields.outcome).toBeUndefined();
+    expect(evidenceRef(parseMemo(memo)!)).toEqual({ kind: "resolve", hash: sha256Hex(canonical), full: true });
+  });
+
+  it("re-runs: the stored candles were thin, so the refusal stands", () => {
+    const v = verifyResolution({ memoText: memo, canonical, candles: thin });
+    expect(v.mismatches).toEqual([]);
+    expect(v.checks.map((c) => c.name)).toEqual(["hash", "median", "n", "spacing", "candles", "max_age", "thin data (ListGate refuses)"]);
+  });
+
+  it("without the candles the refusal cannot be re-run", () => {
+    const v = verifyResolution({ memoText: memo, canonical });
+    expect(v.mismatches).toEqual(expect.arrayContaining(["candles", "max_age", "thin data (ListGate refuses)"]));
+  });
+
+  it("a refusal on data that was not thin fails the re-run", () => {
+    const fresh = Array.from({ length: 60 }, (_, i) => ({ t: END - 15 - (59 - i) * 15, c: 0.00004 + i * 0.0000001 }));
+    const r = resolveFromCandles(fresh, END, strike);
+    const m = noResolveMemo({ pda: "X", strike: strike.toFixed(), samples: r.samples, periodSec: 15, spacing: 15 });
+    const v = verifyResolution({ memoText: m, canonical: samplesCanonical(r.samples), candles: fresh });
+    expect(v.mismatches).toEqual(["thin data (ListGate refuses)"]);
   });
 });

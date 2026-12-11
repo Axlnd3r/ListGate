@@ -52,6 +52,40 @@ export function resolveFromCandles(
   return { samples, median, strike, outcome: median.gt(strike) ? "yes" : "no" };
 }
 
+/**
+ * How much real data stood behind the samples. The median only protects a resolution when the samples come from
+ * different candles: if the pool stopped trading, CoinGecko has no new candles and every sample reuses the last one.
+ */
+export interface CandleData {
+  /** Distinct candles the samples were taken from. */
+  distinct: number;
+  /** Largest gap between a sample time and the close of the candle it used, seconds. */
+  maxAgeSec: number;
+  /** Close time (unix seconds) of the newest candle used. */
+  newestCloseAt: number;
+}
+
+export function candleDataOf(samples: Pick<ResolverSample, "at" | "candleT">[], periodSec: number): CandleData {
+  if (samples.length === 0) throw new RangeError("no samples.");
+  const distinct = new Set(samples.map((s) => s.candleT)).size;
+  const maxAgeSec = Math.max(...samples.map((s) => s.at - (s.candleT + periodSec)));
+  const newestCloseAt = Math.max(...samples.map((s) => s.candleT + periodSec));
+  return { distinct, maxAgeSec, newestCloseAt };
+}
+
+/**
+ * Thin-data policy (DECISIONS 2026-12-11, a policy choice, not a measurement): ListGate does not resolve a market
+ * when fewer distinct candles than the median needs stood behind the samples AND either at most 3 candles did, or
+ * a sample reused a candle that closed 5+ minutes before it. Some reuse is normal on an active pool (CoinGecko has
+ * no 15-second candle for a window without a trade); a pool that stopped trading is not.
+ */
+export const THIN_MAX_DISTINCT = 3;
+export const THIN_MAX_AGE_SEC = 300;
+
+export function isThin(d: CandleData, samplesNeeded: number): boolean {
+  return d.distinct < samplesNeeded && (d.distinct <= THIN_MAX_DISTINCT || d.maxAgeSec >= THIN_MAX_AGE_SEC);
+}
+
 /** Median of a non-empty list; for an even count, the mean of the two middle values. */
 export function medianOf(values: Decimal[]): Decimal {
   if (values.length === 0) throw new RangeError("median of an empty list.");

@@ -1,6 +1,7 @@
 // Decide what a record proves, from its memo and its evidence file. Pure; the CLI and its tests share it.
 import {
   evidenceRef,
+  isThin,
   resolverMedian,
   parseMemo,
   sha256Hex,
@@ -102,6 +103,7 @@ export function checkRecord(r: RecordInput): Report {
     notes.push("Offline (--file): the memo comes from the file. Run `pnpm verify <signature>` to compare it with the chain.");
   }
 
+  let refusal = false;
   let result: { checks: Check[]; mismatches: string[]; error?: string };
   if (ref.kind === "verdict") result = verifyVerdict({ memoText: r.memoText, canonical: e.canonical });
   else if (ref.kind === "market" || ref.kind === "flag" || ref.kind === "refuse") result = verifyGateRecord({ kind: ref.kind, memoText: r.memoText, canonical: e.canonical });
@@ -110,16 +112,18 @@ export function checkRecord(r: RecordInput): Report {
     const v = verifyResolution({ memoText: r.memoText, canonical: e.canonical, ...(candles ? { candles } : {}) });
     notes.push(`Samples hash: ${v.hashNote}.`);
     const cd = v.candleData;
+    refusal = parseMemo(r.memoText)?.prefix === "tenmon:noresolve:v1";
     if (cd) {
       const needed = resolverMedian().samplesNeeded.value;
       const age = (x: number) => (x >= 120 ? `${Math.round(x / 60)} min` : `${x} s`);
       const closed = new Date(cd.newestCloseAt * 1000).toISOString().replace(".000Z", "Z");
-      // Policy thresholds (not measurements): a warning when at most 3 candles, or a candle 5+ minutes old, stood
-      // behind the samples, i.e. the pool had (almost) stopped trading. CoinGecko has no 15-second candle for a
-      // window with no trade, so some reuse is normal on an active pool and is only noted.
+      // The thin-data policy is core's isThin (the resolver refuses on it from 11 Dec). Some candle reuse is normal on
+      // an active pool (no 15-second candle exists for a window without a trade) and is only noted.
       const n = v.recomputed?.n ?? "?";
       const s = (k: number) => (k === 1 ? "" : "s");
-      if (cd.distinct < needed && (cd.distinct <= 3 || cd.maxAgeSec >= 300)) {
+      if (refusal) {
+        notes.push(`ListGate refused to resolve: the ${n} samples came from ${cd.distinct} distinct CoinGecko candle${s(cd.distinct)}, the newest closed at ${closed}, up to ${age(cd.maxAgeSec)} before a sample. The market stays unresolved; pm-AMM has no void outcome for it.`);
+      } else if (isThin(cd, needed)) {
         warnings.push(
           `Thin data: the ${n} samples came from only ${cd.distinct} distinct CoinGecko candle${s(cd.distinct)}; the newest closed at ${closed}, up to ${age(cd.maxAgeSec)} before a sample. The pool had (almost) stopped trading, so ${cd.distinct === 1 ? "one print" : "a few prints"} set the outcome and the median (which assumes ${needed} independent prices) did not protect it. The arithmetic re-runs; the outcome is weakly supported.`,
         );
@@ -151,7 +155,9 @@ export function checkRecord(r: RecordInput): Report {
     status: ok ? "VERIFIED" : "FAILED",
     kind: ref.kind,
     headline: ok
-      ? warnings.some((w) => w.startsWith("Thin data"))
+      ? refusal
+        ? "Re-run confirms the refusal: the samples rest on thin data, so ListGate did not resolve this market."
+        : warnings.some((w) => w.startsWith("Thin data"))
         ? `Re-run matches the ${ref.kind} memo, but the samples rest on thin data (see the warning).`
         : `Re-run matches: every number in the ${ref.kind} memo was recomputed from the stored input.`
       : `Re-run does NOT match the ${ref.kind} memo.`,

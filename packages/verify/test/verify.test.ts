@@ -6,6 +6,7 @@ import {
   canonicalJson,
   keeperMedian,
   resolveFromCandles,
+  noResolveMemo,
   runGate,
   samplesCanonical,
   sha256Hex,
@@ -127,6 +128,20 @@ describe("checkRecord (what pnpm verify prints)", () => {
     expect(r.headline).toMatch(/thin data/);
     expect(r.warnings.join(" ")).toMatch(/only 1 distinct CoinGecko candle;.*one print set the outcome/);
     expect(r.warnings.join(" ")).toMatch(/up to 86 min before a sample/);
+  });
+
+  it("a refusal to resolve (noresolve): VERIFIED when the stored candles were thin, with its own headline", () => {
+    const END = 1_765_500_000;
+    const last = END - 86 * 60 - 15;
+    const candles = [...Array.from({ length: 20 }, (_, i) => ({ t: last - (20 - i) * 15, c: 0.00008 })), { t: last, c: 0.0714 }];
+    const res = resolveFromCandles(candles, END, new D("0.00004151"));
+    const c = samplesCanonical(res.samples);
+    const m = noResolveMemo({ pda: "X", strike: "0.00004151", samples: res.samples, periodSec: 15, spacing: 15 });
+    const r = checkRecord({ memoText: m, evidence: evidence({ kind: "resolve", hash: sha256Hex(c), canonical: c, memo: m, sources: { candles } }), ...chain });
+    expect(r.status).toBe("VERIFIED");
+    expect(r.headline).toMatch(/confirms the refusal/);
+    expect(r.warnings).toEqual([]);
+    expect(r.notes.join(" ")).toMatch(/refused to resolve: the 30 samples came from 1 distinct CoinGecko candle/);
   });
 
   it("an active pool with some 15-second gaps: a note, not a warning (AU79, 11 Dec)", () => {
