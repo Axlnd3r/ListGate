@@ -1,3 +1,5 @@
+> Historical design notes from TenMon (2–8 Dec 2026). Current behaviour is described in README.md.
+
 # TenMon: Blueprint
 
 **Status: APPROVED (v1, 2026-12-04, by the user: §0 D1–D7 as listed below).**

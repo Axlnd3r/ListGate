@@ -14,7 +14,7 @@
 
 - `decimal.js` with precision 50 for all money, reserve and price math; never JS `number` for those. `packages/core` does no I/O. (AGENTS.md rule 7)
 - Every displayed number carries source (`coingecko` | `rpc` | `computed` | `assumed` | `manual`), time or slot, and exactness (`exact` | `approx` | `assumed` | `unverified`). (rule 2)
-- "Data: CoinGecko" with a link wherever CoinGecko data is shown. (rule 8)
+- "Data provided by CoinGecko" linked to https://www.coingecko.com/en/api wherever CoinGecko data is shown. (rule 8)
 - Mainnet is read-only. Every write goes to devnet. pm-AMM: devnet RPC and devnet mUSDC mint `3WQ8hCqTNwjrh8WzE2XyoZoUrd1miPcwWfMkmFPUMEWZ`. (rule 4)
 - Safety factor `S` = 3 by default, shown on every verdict. (D3)
 - Disclaimer on every page: "Research tool, not financial advice. Estimates with stated assumptions. Devnet only." (BLUEPRINT §15)
@@ -59,6 +59,8 @@
 | V-03 | pm-AMM devnet: SDK package and version; exact signatures of `createMarket`, `resolveMarket` and the market account fields (`endTs`, vault); minimum deposit; name length limit; faucet; burner link format; the web3.js major version it uses | Hydrogen | Task 14 |
 | V-04 | Toolchain in WSL (DeepSeek's clone). Install the Solana CLI and Anchor from their official docs (ask the user before each install command), and record the versions and exact commands. Does a hello-world `anchor build` plus `anchor test` on localnet pass? Do it in a temp folder outside the repo | DeepSeek | Task 12 |
 | V-05 | percolator keeper (`dcccrypto/percolator-oracle-keeper`, `dcccrypto/percolator-launch`): median window, sample cadence, circuit-breaker parameters, engine mark clamp in bps per slot, `MIN_POOL_LIQUIDITY_USD`. Cite file and commit | Luna | Task 6 (labels) |
+| V-06 | pm-AMM SDK on devnet, end to end: real signatures, units, market state, and the measured payout bound (how much an informed buyer can extract versus the deposit). Card file: `docs/tasks/V-06.md` | Astra | TenMon Markets |
+| T-18 | Markets UI in the "blacklight terminal" style (Rarible structure, TenMon red): `/markets` with traction strip, featured one-tap ticket, newest coins row, markets table, refusals, why pm-AMM; `/markets/[pda]` with buy/sell ticket, YES chart from fills, gate and evidence panels. Card file: `docs/tasks/T-18.md` | Astra | TenMon Markets |
 
 ### Schedule (UTC; one active card per worker)
 
@@ -233,7 +235,7 @@ export interface CoinGeckoClient {
 }
 export function createCoinGeckoClient(opts: { apiKey: string; baseUrl: string; fetch?: typeof fetch; now?: () => Date; ttlMs?: number }): CoinGeckoClient;
 export class CoinGeckoError extends Error { status: number; endpoint: string }
-export const COINGECKO_ATTRIBUTION: { text: "Data: CoinGecko"; url: string };   // url from V-02
+export const COINGECKO_ATTRIBUTION: { text: "Data provided by CoinGecko"; url: "https://www.coingecko.com/en/api" };   // V-02 + DECISIONS 2026-12-04
 ```
 Paths, headers and the PumpSwap `dexId` come from the V-02 note; cite its URL in a comment. Cache in memory with `ttlMs` (default 60000). `at` is the response time from `now()`. `dex` is `"pumpswap"` for the PumpSwap id and `null` for unmapped ids.
 
@@ -243,30 +245,59 @@ Paths, headers and the PumpSwap `dexId` come from the V-02 note; cite its URL in
   - a second call within the TTL does not call `fetch`;
   - a 429 response throws `CoinGeckoError` with `status === 429` and returns no data (Review Focus 2);
   - the API key is sent in the header and never appears in an error message.
-- [ ] Live smoke test, skipped unless `TENMON_LIVE=1`.
+- [ ] Live smoke test, skipped unless `TENMON_LIVE=1`. It reads `COINGECKO_API_KEY` and `COINGECKO_BASE_URL` from `process.env` only. Never load or open an env file yourself. Claude runs it in review with the user's key.
+- [ ] Fixtures (added 2026-12-04): you have no key, so record them from GeckoTerminal's public API (`https://api.geckoterminal.com/api/v2`, same paths without the `/onchain` prefix, no key). CoinGecko serves the same on-chain data through `/onchain`. Keep the 30 calls/min limit. Write `packages/data/fixtures/coingecko/SOURCES.md` with each fixture's URL and UTC time. That the GeckoTerminal and CoinGecko response shapes are the same is **UNVERIFIED** until Claude's live smoke test passes; say so in the report.
 - [ ] Verify: `pnpm install --frozen-lockfile && pnpm --filter @tenmon/data typecheck && pnpm --filter @tenmon/data test`.
 
 ### Task 5 (T-05): PumpSwap reader
 
 Lane DATA · Owner hydrogen · Gated no · Depends T-02, V-01
 
-**Files:** Create `packages/data/src/pumpswap/{index.ts,layout.ts,reader.ts}`, `packages/data/scripts/record-pumpswap-fixture.ts`, `packages/data/fixtures/pumpswap/<pool>.json`, `packages/data/test/pumpswap.test.ts`. Import path: `@tenmon/data/pumpswap`.
+**Source of every layout, offset and fee rule:** `docs/research/verify/V-01-pumpswap.md` on `ops` (approved by Claude 2026-12-04; re-checked live at slot 477317664). Cite it in a code comment.
 
-**Interfaces:**
+**Files:** Create `packages/data/src/pumpswap/{index.ts,layout.ts,fees.ts,reader.ts}`, `packages/data/scripts/record-pumpswap-fixture.ts`, `packages/data/fixtures/pumpswap/<pool>.json` (two pools, below), `packages/data/test/pumpswap.test.ts`. Import path: `@tenmon/data/pumpswap`.
+
+**Interfaces** (extended 2026-12-04 per V-01 §5, approved by Claude):
 - Consumes `PoolState` and `FeeModel` (Task 2).
 - Produces:
 ```ts
-export const PUMPSWAP_PROGRAM_ID: string;   // from V-01; BLUEPRINT §11 lists pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA (verify)
-export interface PumpSwapAccounts { poolOwner: string; pool: Buffer; baseVault: Buffer; quoteVault: Buffer; slot: number; at: string }
+export const PUMPSWAP_PROGRAM_ID = "pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA";      // V-01 §1
+export const PUMPSWAP_GLOBAL_CONFIG = "ADyA8hdefvWN2dbGGWFotbzWxrAvLW83WG6QCVXvJKqw";   // V-01 §1
+export const PUMP_FEE_CONFIG = "5PHirr8joyTMp9JMm6nW7hNDVyEYdkzDqazxPD7RaTjx";          // V-01 §1
+export interface RawAccount { owner: string; data: Buffer }
+export interface PumpSwapAccounts {
+  pool: RawAccount; baseVault: RawAccount; quoteVault: RawAccount;
+  baseMint: RawAccount; quoteMint: RawAccount;
+  globalConfig: RawAccount; feeConfig: RawAccount | null;
+  slot: number; at: string;
+}
 export function parsePumpSwapPool(address: string, acc: PumpSwapAccounts, quoteUsd: Sourced<Decimal>): PoolState;
 export async function readPumpSwapPool(conn: Connection, address: string, quoteUsd: (quoteMint: string) => Promise<Sourced<Decimal>>): Promise<PoolState>;
 export class NotPumpSwapPoolError extends Error {}
 ```
-`readPumpSwapPool` fetches the pool account, then both vaults in **one** `getMultipleAccounts` call, and takes `slot` from its context. Reserves are vault balances after decimals, minus anything V-01 says to subtract. They are labeled `rpc`, with that slot, `exact`. The fee is mapped to `FeeModel` per V-01: label it `exact` if read on-chain, otherwise `unverified` with a note.
+Rules:
+- **Read.** `readPumpSwapPool` fetches the pool once, only to learn the vault and mint addresses. It then makes **one** `getMultipleAccounts` call for `[pool, baseVault, quoteVault, baseMint, quoteMint, PUMPSWAP_GLOBAL_CONFIG, PUMP_FEE_CONFIG]`, takes `slot` from that call's context, and parses the pool **from that second read**, so no field mixes two slots.
+- **Owner check.** The pool owner must be `PUMPSWAP_PROGRAM_ID`, otherwise throw `NotPumpSwapPoolError`. The discriminator must be `f19a6d0411b16dbc`. Missing trailing fields on short (older) pools read as 0 / false.
+- **Reserves** (V-01 §2):
+  - `baseReserve = baseVault.amount / 10^baseDecimals`;
+  - `quoteReserve = (quoteVault.amount + virtual_quote_reserves) / 10^quoteDecimals`, where `virtual_quote_reserves` is a **signed i128** that may be negative;
+  - never subtract `protocol_fees` or `creator_fees` again;
+  - decimals and supply come from the mint accounts (offsets 44 and 36), never hardcoded;
+  - label: source `rpc`, the slot, `exact`.
+- **Fee** (V-01 §3.2–3.3, in `fees.ts`):
+  - selection: the canonical-pool check, SOL-like / USDC / exotic quote branches, tiers by market cap (effective quote reserve, mayhem-mode supply constant), the per-pool creator override, and creator fee 0 when `coin_creator` is the default pubkey;
+  - result: `FeeModel = { side: "quote", lpBps: lp, otherBps: protocol + creator }`, labeled `exact` at the slot;
+  - if `feeConfig` is `null`, use the GlobalConfig fallback and label it `unverified` with a note;
+  - if either mint's owner is the Token-2022 program, label the fee `unverified` with the note "Token-2022 mint: transfer fees not modelled". The reserves stay `exact`.
+- **Rounding.** On-chain fees round **up** per fee (ceil). `FeeModel` does not model this (≤ 1 raw unit per fee), so say so in a code comment (DECISIONS 2026-12-04).
 
-- [ ] The fixture recorder reads one real mainnet PumpSwap pool (read-only, public RPC allowed) and writes base64 account data plus slot. Commit the fixture.
+- [ ] The fixture recorder (read-only, public RPC allowed) records two real pools: the canonical pool `GseMAnNDvntR5uFePZ51yZBXzNSn7GdFPkfHwfr6d77J` and the permissionless pool `DTP27hzwHy4HiDCqNAkTsCa1dpR4Gr7Zz6ymP29J87Y8` (V-01 §3.6). For each it writes all seven accounts (owner plus base64 data) and the slot, and prints the expected reserves and fee. Commit the fixtures.
 - [ ] Tests:
-  - parsing the fixture gives the recorded reserves (compare against the values the script printed when recording);
+  - parsing each fixture gives the recorded reserves and fee (compared against the recorder's printout);
+  - the canonical fixture uses the tier from `FeeConfig`, and the permissionless one uses `flat_fees`;
+  - a negative `virtual_quote_reserves` lowers the quote reserve (a fixture byte edit in the test is fine);
+  - a default `coin_creator` gives creator 0;
+  - a Token-2022 mint owner makes the fee `unverified`;
   - `dex === "pumpswap"` and `slot` equals the fixture slot;
   - an owner other than `PUMPSWAP_PROGRAM_ID` throws `NotPumpSwapPoolError` (Review Focus 1);
   - `pushCost` on the parsed pool runs without error.

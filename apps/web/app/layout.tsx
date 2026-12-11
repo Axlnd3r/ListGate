@@ -3,6 +3,7 @@ import { Geist, JetBrains_Mono } from "next/font/google";
 import type { ReactNode } from "react";
 import { CitrineButton } from "@/components/Pix";
 import { Reveal } from "@/components/Reveal";
+import { rpcProvider } from "@/lib/env";
 import "./globals.css";
 
 const sans = Geist({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
@@ -48,7 +49,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
               <div>
                 <p>Research tool, not financial advice. Estimates with stated assumptions. Mainnet is read only; every write goes to devnet.</p>
                 <p>
-                  Mainnet reads via Helius (OrbitFlare as fallback). Market data: <a href="https://www.coingecko.com/en/api">Data provided by CoinGecko</a>.
+                  Mainnet reads (read-only) through one RPC endpoint: {rpcProvider()}, with no automatic fallback. Market data: <a href="https://www.coingecko.com/en/api">Data provided by CoinGecko</a>.
                   Prior art: Euler, Chaos Labs, Uniswap Labs, Paradigm. Not endorsed by any sponsor or protocol named here.
                 </p>
               </div>
