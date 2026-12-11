@@ -1,3 +1,5 @@
+> Historical design notes from TenMon (3–8 Dec 2026). Current behaviour is described in README.md.
+
 # Decision log
 
 Newest last. Each entry: what was decided, why, and what it replaced. Claude keeps this file current.
@@ -245,3 +247,11 @@ Newest last. Each entry: what was decided, why, and what it replaced. Claude kee
   - Logo unchanged (user).
 - **Sprint plan approved; Claude writes the code; Vercel by dashboard import** (user: "Setuju, kamu langsung yang kerjakan, Vercel pakai cara A"). Claude works in the WSL clone `~/tenmon/review` (origin now ListGate), on `w/claude/<card>` branches, and the user merges the PRs. Claude found the clone committing with a non-noreply email; that commit was amended before any push, the clone now uses the repo's noreply identity, and every commit on both public repos was checked: noreply only.
 - **L-2 real-token check: rules and thresholds** (Claude, user approved the design: "Lanjut buat yang terbaik"). Identity: LISTED (CoinGecko coin id for this mint), TICKER_TAKEN = STOP (unlisted, and a listed token owns the same ticker after folding look-alike letters; a name-only match never makes TICKER_TAKEN), LOOKALIKE = CAUTION (a token with ≥ 10× this token's liquidity and ≥ $10k uses the ticker or name; no claim when our own liquidity is unknown), UNLISTED. Risk rows warn at top-10 ≥ 50%, < 100 holders, creator ≥ 10%, oldest pool < 24 h; a honeypot flag is STOP. Mint/freeze authority and holder concentration are info, not warnings, for tokenized stocks, RWAs and stablecoins (CoinGecko categories). The GeckoTerminal score is shown but never used. All thresholds are policy, not measurements. Missing data is "unknown", never a pass; the wording never says "safe". Live finding (10 Dec): the top-volume PumpSwap "STRN" pool held $0.18 against $47M of 24 h volume while another STRN held $320k, and its creator held 78.55%.
+
+## 2026-12-11
+
+- **The Long Tail sprint replaces the multi-worker process** (user). `docs/LONGTAIL_SPRINT.md` is the plan for 11–15 Dec: one agent (Claude) writes the code on `longtail/M<n>` branches; the user merges to `main`. The old process docs (TEAM, STATUS, PLAN, PANDUAN, workers, tasks, discussions) moved to `docs/archive/`. `ops` is no longer used for docs.
+- **L-2 real-token check merged** (PR #2, `b33ad04`). It is the first feature built for Long Tail and stays in the README's "Built during the hackathon". **L-3 (agent API + MCP tool) is dropped:** the sprint puts AI agents out of scope, and the re-run work (M1) answers the judges' "are the numbers right?" lens better.
+- **Visual identity, so ListGate does not look like the frozen TenMon site** (user): an identity pass of at most half a day **after M2** (new accent colour, a trader-first home page, header links to the new pages), and a **new logo**, shown to the user for approval before it ships. This supersedes "Logo unchanged" (2026-12-10).
+- **RPC fallback: footer text corrected, no fallback built** (sprint M0 task 6, option b). The code reads mainnet through one `MAINNET_RPC_URL`; the OrbitFlare free week ended about 11 Dec, so a fallback to it would not have held.
+- **Node:** `engines.node >= 24`. The web tests failed to load on Node 22 because `@pm-amm/sdk`'s ESM build imports named exports from CommonJS `@anchor-lang/core`; vitest now inlines that SDK, and the tests pass on 22.24.0 and 24.19.0.
