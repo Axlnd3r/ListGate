@@ -1,6 +1,6 @@
 # ListGate
 
-**Know what it costs to fake a price before you size a position on it.** · **Live app:** TODO(user): live URL · **Demo video:** TODO(user): video URL · Judges: start at `/judges`
+**Know what it costs to fake a price before you size a position on it.** · **Live app:** https://listgate.vercel.app · **Demo video:** TODO(user): video URL · Judges: start at `/judges`
 
 ListGate checks a Solana token before a market or a trader relies on its price. It answers three questions:
 
