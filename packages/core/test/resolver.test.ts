@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { D, resolveFromCandles } from "../src/index";
+import { D, candleDataOf, isThin, resolveFromCandles } from "../src/index";
 
 const END = 1_000_000;
 
@@ -44,5 +44,38 @@ describe("resolveFromCandles", () => {
 
   it("refuses when there is no completed candle before the first sample", () => {
     expect(() => resolveFromCandles([{ t: END, c: 1 }], END, new D(1))).toThrow(RangeError);
+  });
+});
+
+describe("thin data (DECISIONS 2026-12-11)", () => {
+  const END = 1_765_500_000;
+  const series = (n: number, step: number, lastT: number) => Array.from({ length: n }, (_, i) => ({ t: lastT - (n - 1 - i) * step, c: 1 + i * 0.001 }));
+  const data = (candles: { t: number; c: number }[]) => candleDataOf(resolveFromCandles(candles, END, new D("1")).samples, 15);
+
+  it("a candle every 15 s: 30 distinct, fresh, not thin", () => {
+    const d = data(series(60, 15, END - 15));
+    expect(d).toMatchObject({ distinct: 30, maxAgeSec: 0 });
+    expect(isThin(d, 16)).toBe(false);
+  });
+
+  it("an active pool with a trade every 45 s: 11 distinct, at most 30 s old, not thin", () => {
+    // Candle closes at END − 45m; the sample at END − 15k uses m = ceil(k/3), so m = 0..10 and age = 45m − 15k ≤ 30.
+    const d = data(series(40, 45, END - 15));
+    expect(d.distinct).toBe(11);
+    expect(d.maxAgeSec).toBe(30);
+    expect(isThin(d, 16)).toBe(false);
+  });
+
+  it("a pool that stopped trading 86 minutes before the end (Bichon): 1 candle, thin", () => {
+    const d = data(series(20, 15, END - 86 * 60 - 15));
+    expect(d).toMatchObject({ distinct: 1, maxAgeSec: 86 * 60 });
+    expect(isThin(d, 16)).toBe(true);
+  });
+
+  it("boundaries: 3 candles is thin, 4 fresh ones is not; 5+ minutes old is thin; 16 distinct is never thin", () => {
+    expect(isThin({ distinct: 3, maxAgeSec: 0, newestCloseAt: END }, 16)).toBe(true);
+    expect(isThin({ distinct: 4, maxAgeSec: 299, newestCloseAt: END }, 16)).toBe(false);
+    expect(isThin({ distinct: 10, maxAgeSec: 300, newestCloseAt: END }, 16)).toBe(true);
+    expect(isThin({ distinct: 16, maxAgeSec: 3600, newestCloseAt: END }, 16)).toBe(false);
   });
 });

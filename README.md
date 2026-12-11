@@ -89,7 +89,7 @@ Every number carries its source (`rpc`, `coingecko`, `computed`, `assumed`, `man
    - A quiet pool is priced as if nobody corrects a push.
    - The keeper opens markets only on pools at least an hour old, and only on the deepest pool of each ticker.
 2. **Traded on pm-AMM.** A burner wallet in the browser gets free test dollars (tUSD) and buys YES or NO. The server builds the swap and the browser signs it. The server relays only pm-AMM, SPL Token and compute-budget instructions.
-3. **Resolved by a median, with evidence.** 45 s after the end, ListGate takes the coin's price at 30 times, 15 s apart, from the last completed CoinGecko 15-second candle at each time. It resolves YES if the median is above the strike, and writes a memo with the hash of the 30 samples.
+3. **Resolved by a median, with evidence.** 45 s after the end, ListGate takes the coin's price at 30 times, 15 s apart, from the last completed CoinGecko 15-second candle at each time. It resolves YES if the median is above the strike, and writes a memo with the hash of the 30 samples. **If the data is too thin, it does not resolve** (from 11 Dec): when at most 3 distinct candles, or a candle 5+ minutes older than its sample, stood behind the samples (fewer than the 16 the median needs), the pool had (almost) stopped trading and one print would pick the winner. ListGate then writes a refusal memo (`tenmon:noresolve:v1`, with the candle counts and the samples hash, re-runnable) and leaves the market unresolved: pm-AMM has no void outcome for a plain market. The thresholds are policy, not measurements.
 4. **Re-checked while open.** About once a minute, ListGate prices the same move again on the pool as it is now. If faking would now pay, it writes a flag memo (`tenmon:flag:v2`) and stops new buys. Sells and claims stay open.
 
 Real case, 8 Dec 2026: the keeper opened markets about 50 s after two pools were created (Btqshld, and a copy-ticker AINEX next to a $74k pool of the same name). Both pools were drained within 90 minutes, and the cost of the same push fell from $1,677.47 at open to under a cent. That is why the hour-old, busy-pool and one-pool-per-ticker rules exist.
@@ -98,7 +98,7 @@ Trust, stated plainly:
 - pm-AMM has no oracle. The market's authority resolves it, and here that authority is ListGate, using CoinGecko candles.
 - Near the strike, any yes/no market is cheap to tip. The 3× bar holds for the move priced at open, not for the last cent before the strike.
 - ListGate stops its own buy button on a flagged market, but pm-AMM is permissionless, so ListGate cannot stop direct trades.
-- The median needs trades in its window. If a pool stops trading, CoinGecko has no new candles and every sample reuses the last one. Real case: the Bichon market (ended 8 Dec 10:55 UTC, resolved 11 Dec) took all 30 samples from one candle that closed 86 minutes before the end, at an outlier print, and resolved YES. The re-run matches the memo, and `/verify` and `pnpm verify` now warn about it ("thin data"). The resolver itself does not yet refuse such a window.
+- The median needs trades in its window. If a pool stops trading, CoinGecko has no new candles and every sample reuses the last one. Real case: the Bichon market (ended 8 Dec 10:55 UTC, resolved 11 Dec) took all 30 samples from one candle that closed 86 minutes before the end, at an outlier print, and resolved YES. The re-run matches the memo, and `/verify` and `pnpm verify` now warn about it ("thin data"). Since 11 Dec the resolver refuses such a window instead (see step 3 above); Bichon itself cannot be changed on chain.
 
 Code: [`apps/web/lib/markets.ts`](apps/web/lib/markets.ts), resolver [`packages/core/src/resolver.ts`](packages/core/src/resolver.ts).
 
@@ -208,7 +208,7 @@ pnpm install --frozen-lockfile
 pnpm typecheck && pnpm test
 ```
 
-The tests need no keys. On 11 Dec 2026 they ran 165 passed and 3 skipped: core 108, verify 13, data 18 (1 skipped), web 26 (2 skipped). The skipped ones are live tests. They include hand-computed vectors, property tests, and fixtures recorded from mainnet.
+The tests need no keys. On 11 Dec 2026 they ran 174 passed and 3 skipped: core 116, verify 14, data 18 (1 skipped), web 26 (2 skipped). The skipped ones are live tests. They include hand-computed vectors, property tests, and fixtures recorded from mainnet.
 
 To run the app, copy [`.env.example`](.env.example) to `apps/web/.env.local` and fill in at least `COINGECKO_API_KEY`, `COINGECKO_BASE_URL` and `MAINNET_RPC_URL`. Never commit it. Each variable is explained in the file. Then:
 

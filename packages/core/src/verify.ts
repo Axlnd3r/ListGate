@@ -5,7 +5,7 @@ import { canonicalJson, sha256Hex } from "./canonical";
 import { D } from "./decimal";
 import { runGate, type GateInput, type GateReport } from "./gate";
 import { parseGateInput } from "./parse";
-import { medianOf, resolveFromCandles, type PriceCandle, type ResolverSample } from "./resolver";
+import { candleDataOf, isThin, medianOf, resolveFromCandles, type CandleData, type PriceCandle, type ResolverSample } from "./resolver";
 
 export type RecordKind = "verdict" | "market" | "flag" | "refuse" | "resolve" | "measure";
 
@@ -30,6 +30,7 @@ const PREFIX_KIND: Record<string, RecordKind> = {
   "tenmon:refuse:v1": "refuse",
   "tenmon:resolve:v1": "resolve",
   "tenmon:resolve:v2": "resolve",
+  "tenmon:noresolve:v1": "resolve",
   "tenmon:measure:v1": "measure",
 };
 
@@ -46,6 +47,28 @@ export function verdictMemo(report: GateReport): string {
     `target_bps=${o.targetMoveBps}`,
     `max_safe_usd=${o.maxSafeUsd.toFixed(2)}`,
     `S=${o.safetyFactor.toFixed()}`,
+  ].join(" ");
+}
+
+/**
+ * The refusal memo: ListGate did not resolve the market because the data behind the 30 samples was thin
+ * (see isThin). No outcome; the samples hash and the candle counts let anyone re-run the refusal.
+ */
+export function noResolveMemo(p: { pda: string; strike: string; samples: Pick<ResolverSample, "at" | "price" | "candleT">[]; periodSec: number; spacing: number }): string {
+  const d = candleDataOf(p.samples, p.periodSec);
+  const median = medianOf(p.samples.map((s) => s.price));
+  return [
+    "tenmon:noresolve:v1",
+    `pda=${p.pda}`,
+    "reason=thin_data",
+    `candles=${d.distinct}`,
+    `max_age=${d.maxAgeSec}`,
+    `median=${median.toSignificantDigits(8).toFixed()}`,
+    `strike=${p.strike}`,
+    `n=${p.samples.length}`,
+    `spacing=${p.spacing}`,
+    "source=coingecko-15s",
+    `samples=${sha256Hex(samplesCanonical(p.samples))}`,
   ].join(" ");
 }
 
@@ -195,26 +218,6 @@ export function samplesCanonical(samples: Pick<ResolverSample, "at" | "price">[]
 
 const SAMPLE = /^(\d+):(-?\d+(?:\.\d+)?)$/;
 
-/**
- * How much real data stood behind the samples. The median only protects a resolution when the samples come from
- * different candles: if the pool stopped trading, every sample reuses the last candle and one print sets the result.
- */
-export interface CandleData {
-  /** Distinct candles the samples were taken from. */
-  distinct: number;
-  /** Largest gap between a sample time and the close of the candle it used, seconds. */
-  maxAgeSec: number;
-  /** Close time (unix seconds) of the newest candle used. */
-  newestCloseAt: number;
-}
-
-export function candleDataOf(samples: Pick<ResolverSample, "at" | "candleT">[], periodSec: number): CandleData {
-  const distinct = new Set(samples.map((s) => s.candleT)).size;
-  const maxAgeSec = Math.max(...samples.map((s) => s.at - (s.candleT + periodSec)));
-  const newestCloseAt = Math.max(...samples.map((s) => s.candleT + periodSec));
-  return { distinct, maxAgeSec, newestCloseAt };
-}
-
 export interface ResolutionCheck {
   hashOk: boolean;
   hashBits: 128 | 256 | null;
@@ -232,6 +235,8 @@ export interface ResolutionCheck {
 /**
  * A resolution memo against its stored samples (and, if given, the CoinGecko candles they were taken from).
  * Memo v1 keeps only the first 32 hex characters (128 bits) of the samples' sha256; v2 keeps all 64.
+ * `tenmon:noresolve:v1` (from 11 Dec) is a refusal to resolve on thin data: it has no outcome; the re-run checks
+ * that the stored candles really were thin (needs the candles in the evidence).
  */
 export function verifyResolution(p: { memoText: string; canonical: string; candles?: PriceCandle[] }): ResolutionCheck {
   const memo = parseMemo(p.memoText);
@@ -260,10 +265,11 @@ export function verifyResolution(p: { memoText: string; canonical: string; candl
   const spacing = gaps.length > 0 && gaps.every((g) => g === gaps[0]) ? gaps[0]! : null;
   const recomputed = { median: median.toSignificantDigits(8).toFixed(), outcome, n: parsed.length, spacing };
 
+  const refusal = memo.prefix === "tenmon:noresolve:v1";
   const checks = [
     h,
     check("median", f.median, recomputed.median),
-    check("outcome", f.outcome, strike === null ? null : recomputed.outcome),
+    ...(refusal ? [] : [check("outcome", f.outcome, strike === null ? null : recomputed.outcome)]),
     check("n", f.n, String(recomputed.n)),
     check("spacing", f.spacing, spacing === null ? null : String(spacing)),
   ];
@@ -279,6 +285,15 @@ export function verifyResolution(p: { memoText: string; canonical: string; candl
       samplesFromCandles = false;
     }
     if (!samplesFromCandles) extra.push("samples_from_candles");
+  }
+  if (refusal) {
+    // The refusal stands only if the stored candles show the thin data the memo claims.
+    const needed = Math.floor(parsed.length / 2) + 1;
+    checks.push(
+      check("candles", f.candles, candleData ? String(candleData.distinct) : null),
+      check("max_age", f.max_age, candleData ? String(candleData.maxAgeSec) : null),
+      check("thin data (ListGate refuses)", "yes", candleData ? (isThin(candleData, needed) ? "yes" : "no") : null),
+    );
   }
   return { hashOk: h.ok, hashBits: bits, hashNote, memoFields: f, recomputed, samplesFromCandles, candleData, checks, mismatches: finish(checks, extra) };
 }

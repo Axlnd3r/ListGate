@@ -24,7 +24,7 @@ import {
   type TransactionInstruction as Ix,
 } from "@solana/web3.js";
 import { createAssociatedTokenAccountIdempotentInstruction, createMintToInstruction, getAssociatedTokenAddressSync } from "@solana/spl-token";
-import { D, canonicalJson, resolveFromCandles, samplesCanonical, sha256Hex } from "@tenmon/core";
+import { D, candleDataOf, canonicalJson, isThin, noResolveMemo, resolveFromCandles, resolverMedian, samplesCanonical, sha256Hex } from "@tenmon/core";
 import { persistEvidence } from "./evidence";
 import type { Persisted } from "./evidence-core";
 import { coinIsQuote } from "./coin";
@@ -123,7 +123,9 @@ export interface ResolutionRecord {
   pda: string;
   median: string;
   strike: string;
-  outcome: "yes" | "no";
+  /** "none": ListGate refused to resolve on thin data (tenmon:noresolve:v1); the market stays unresolved. */
+  outcome: "yes" | "no" | "none";
+  refused?: { candles: number; maxAgeSec: number };
   n: number;
   samplesHash: string;
   sig: string;
@@ -192,6 +194,11 @@ export async function registry(force = false): Promise<Registry> {
       const m = kv(memo);
       if (m.pda && !resolutions.has(m.pda)) {
         resolutions.set(m.pda, { pda: m.pda, median: m.median ?? "", strike: m.strike ?? "", outcome: m.outcome === "yes" ? "yes" : "no", n: Number(m.n ?? 0), samplesHash: m.samples ?? "", sig: s.signature });
+      }
+    } else if (memo.startsWith("tenmon:noresolve:v1 ")) {
+      const m = kv(memo);
+      if (m.pda && !resolutions.has(m.pda)) {
+        resolutions.set(m.pda, { pda: m.pda, median: m.median ?? "", strike: m.strike ?? "", outcome: "none", refused: { candles: Number(m.candles ?? 0), maxAgeSec: Number(m.max_age ?? 0) }, n: Number(m.n ?? 0), samplesHash: m.samples ?? "", sig: s.signature });
       }
     } else if (memo.startsWith("tenmon:flag:v2 ")) {
       // v1 flags (8 Dec 02:48–03:10 UTC) measured today's distance to the strike, which drops to zero near the
@@ -781,6 +788,30 @@ export async function resolveMarket(pda: string): Promise<ResolutionRecord> {
   const r = resolveFromCandles(series.candles.map((k) => ({ t: k.t, c: k.c })), endTs, new D(rec.strike));
   const canonical = samplesCanonical(r.samples);
   const samplesHash = sha256Hex(canonical);
+  const sources = {
+    candles: series.candles.map((k) => ({ t: k.t, c: k.c })),
+    endpoint: "coingecko /onchain/networks/solana/pools/{address}/ohlcv/second?aggregate=15",
+    candlesReadAt: series.at,
+  };
+
+  // Thin data (DECISIONS 2026-12-11, option A): if the pool (almost) stopped trading, the samples reuse one or a few
+  // stale candles and the median protects nothing. ListGate then does not resolve; it publishes the refusal and its
+  // evidence instead. pm-AMM has no void outcome for a plain market, so the market stays unresolved.
+  const thin = candleDataOf(r.samples, 15);
+  if (!acc.resolved && isThin(thin, resolverMedian().samplesNeeded.value)) {
+    const memo = noResolveMemo({ pda, strike: rec.strike, samples: r.samples, periodSec: 15, spacing: 15 });
+    const sig = await sendAsPublisher([memoIx(memo, publisher().publicKey)]);
+    regCache = null;
+    const evidence = await persistEvidence({
+      kind: "resolve",
+      canonical,
+      summary: { pda, pool: rec.pool, endTs, strike: rec.strike, median: r.median.toFixed(), outcome: "none", reason: "thin_data", candles: thin.distinct, maxAgeSec: thin.maxAgeSec, n: r.samples.length },
+      memo,
+      signature: sig,
+      sources,
+    });
+    return { pda, median: r.median.toSignificantDigits(8).toFixed(), strike: rec.strike, outcome: "none", refused: { candles: thin.distinct, maxAgeSec: thin.maxAgeSec }, n: r.samples.length, samplesHash, sig, evidence };
+  }
 
   if (!acc.resolved) await c.send.resolveMarket(new PublicKey(pda), r.outcome);
   // v2 (from 11 Dec) keeps the full sha256 of the samples; v1 kept its first 32 hex characters.
@@ -793,11 +824,7 @@ export async function resolveMarket(pda: string): Promise<ResolutionRecord> {
     summary: { pda, pool: rec.pool, endTs, strike: rec.strike, median: r.median.toFixed(), outcome: r.outcome, n: r.samples.length },
     memo,
     signature: sig,
-    sources: {
-      candles: series.candles.map((k) => ({ t: k.t, c: k.c })),
-      endpoint: "coingecko /onchain/networks/solana/pools/{address}/ohlcv/second?aggregate=15",
-      candlesReadAt: series.at,
-    },
+    sources,
   });
   return { pda, median: r.median.toSignificantDigits(8).toFixed(), strike: rec.strike, outcome: r.outcome, n: r.samples.length, samplesHash, sig, evidence };
 }

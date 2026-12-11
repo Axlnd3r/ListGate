@@ -57,7 +57,7 @@ export function MarketTrade({ market: m, compact = false, fixture = false, at }:
     try {
       if (action === "resolve") {
         const { resolution } = await post<{resolution: {sig: string; outcome: string}}>(url, { action });
-        setSignature(resolution.sig); setMessage("Resolved " + resolution.outcome.toUpperCase());
+        setSignature(resolution.sig); setMessage(resolution.outcome === "none" ? "Not resolved: the data in the sampling window was too thin" : "Resolved " + resolution.outcome.toUpperCase());
       } else if (action === "faucet") {
         setPhase("Funding");
         const result = await wallet.fund();
@@ -142,7 +142,9 @@ export function MarketTrade({ market: m, compact = false, fixture = false, at }:
         {compact && <QuoteLine {...other} side="no" valid={true}/>}</div>
       {(selected?.error || other?.error) && <button onClick={() => setRevision(v => v + 1)}>Refresh quote</button>}
     </>}
-    {m.status === "awaiting" && <><p>The keeper can resolve this market 45 s after expiry.</p><button disabled={disabled} onClick={() => act("resolve")}>Resolve with ListGate</button></>}
+    {m.status === "awaiting" && (m.resolution?.outcome === "none"
+      ? <p>Not resolved. The pool (almost) stopped trading before the end, so the 30 samples rest on {m.resolution.refused?.candles ?? "too few"} CoinGecko candle(s) and the median protects nothing. ListGate does not pick a winner on that; pm-AMM has no void outcome, so this market stays unresolved.</p>
+      : <><p>The keeper can resolve this market 45 s after expiry.</p><button disabled={disabled} onClick={() => act("resolve")}>Resolve with ListGate</button></>)}
     {m.resolved && <><p>Resolved · {m.winner?.toUpperCase() ?? "Outcome unavailable"}</p>
       {m.winner && wallet.balances && (wallet.balances[m.winner] > 0 ? <button className="mx-primary" disabled={disabled} onClick={() => act("claim")}>Claim winnings</button> : <small>No winning tokens in this burner.</small>)}</>}
     {fixture && <small>Recorded snapshot · trading disabled</small>}
