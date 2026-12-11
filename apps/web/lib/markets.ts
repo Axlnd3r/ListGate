@@ -9,7 +9,6 @@
 //    the list is rebuilt from chain, not from a private database.
 // Mainnet is never written. All amounts here are devnet test units.
 import "server-only";
-import { createHash } from "node:crypto";
 import { after } from "next/server";
 import { AnchorProvider, BN } from "@anchor-lang/core";
 import { PROTOCOL_DAO, PmAmmClient } from "@pm-amm/sdk";
@@ -25,7 +24,9 @@ import {
   type TransactionInstruction as Ix,
 } from "@solana/web3.js";
 import { createAssociatedTokenAccountIdempotentInstruction, createMintToInstruction, getAssociatedTokenAddressSync } from "@solana/spl-token";
-import { D, resolveFromCandles } from "@tenmon/core";
+import { D, canonicalJson, resolveFromCandles, samplesCanonical, sha256Hex } from "@tenmon/core";
+import { persistEvidence } from "./evidence";
+import type { Persisted } from "./evidence-core";
 import { coinIsQuote } from "./coin";
 import { chartClient, deps } from "./env";
 import { buildGateReport, type GateParams, type GateResult } from "./gate-service";
@@ -125,6 +126,7 @@ export interface ResolutionRecord {
   n: number;
   samplesHash: string;
   sig: string;
+  evidence?: Persisted; // only on a resolution made by this instance
 }
 
 /**
@@ -170,7 +172,8 @@ export async function registry(force = false): Promise<Registry> {
   for (const s of sigs) {
     if (s.err || !s.memo) continue;
     const memo = s.memo.replace(/^\[\d+\]\s*/, "");
-    if (memo.startsWith("tenmon:market:v1 ")) {
+    // market v2 (from 11 Dec) is v1 with the full 64-hex gate hash; resolve v2 keeps the full samples hash.
+    if (memo.startsWith("tenmon:market:v1 ") || memo.startsWith("tenmon:market:v2 ")) {
       const m = kv(memo);
       if (!m.pda || !m.pool) continue;
       markets.push({
@@ -183,7 +186,7 @@ export async function registry(force = false): Promise<Registry> {
     } else if (memo.startsWith("tenmon:refuse:v1 ")) {
       const m = kv(memo);
       if (m.pool) refusals.push({ pool: m.pool, sym: m.sym ?? "?", cost: m.cost ?? "0", safe: m.safe ?? "0", targetBps: Number(m.target_bps ?? 0), sig: s.signature, at: s.blockTime ?? null });
-    } else if (memo.startsWith("tenmon:resolve:v1 ")) {
+    } else if (memo.startsWith("tenmon:resolve:v1 ") || memo.startsWith("tenmon:resolve:v2 ")) {
       const m = kv(memo);
       if (m.pda && !resolutions.has(m.pda)) {
         resolutions.set(m.pda, { pda: m.pda, median: m.median ?? "", strike: m.strike ?? "", outcome: m.outcome === "yes" ? "yes" : "no", n: Number(m.n ?? 0), samplesHash: m.samples ?? "", sig: s.signature });
@@ -324,6 +327,8 @@ export interface Regate {
   basis: CostBasis; // "active": headline (traders correct a push); "quiet": nobody corrects it
   trades15m: number; // the pool's trades in the last 15 minutes (CoinGecko)
   moveBps: number; // the move re-checked: the one priced at open, from today's price toward the strike
+  canonical: string; // the gate input of this re-check (stored as evidence if it is flagged)
+  hash: string; // sha256 of `canonical`
 }
 
 const REGATE_TTL_MS = 60_000;
@@ -369,6 +374,8 @@ export async function regateMarket(m: { pda: string; pool: string; strike: strin
     basis,
     trades15m: trades15m!, // non-null: pricedGate throws on unknown activity here
     moveBps: Math.round(k.minus(1).abs().times(10_000).toNumber()),
+    canonical: canonicalJson(gate.report.input),
+    hash: gate.report.assumptionsHash,
   };
   regateCache.set(m.pda, { until: Date.now() + REGATE_TTL_MS, value });
   return value;
@@ -421,9 +428,18 @@ async function assertBuysAllowed(pda: string): Promise<void> {
 
 /** Publish a flag memo for a market the re-check found unsafe (a fee, no rent). */
 export async function publishFlag(pda: string, r: Regate): Promise<string> {
-  const memo = `tenmon:flag:v2 pda=${pda} cost=${usdText(r.costUsd)} safe=${usdText(r.safeUsd)} vault=${r.vaultTusd.toFixed(2)} verdict=${r.verdict} basis=${r.basis} trades15m=${r.trades15m} slot=${r.slot}`;
+  // `hash=` (from 11 Dec) points to the stored gate input of this re-check; older flags have none.
+  const memo = `tenmon:flag:v2 pda=${pda} cost=${usdText(r.costUsd)} safe=${usdText(r.safeUsd)} vault=${r.vaultTusd.toFixed(2)} verdict=${r.verdict} basis=${r.basis} trades15m=${r.trades15m} slot=${r.slot} hash=${r.hash}`;
   const sig = await sendAsPublisher([memoIx(memo, publisher().publicKey)]);
   regCache = null;
+  await persistEvidence({
+    kind: "flag",
+    canonical: r.canonical,
+    summary: { pda, costUsd: usdText(r.costUsd), safeUsd: usdText(r.safeUsd), vaultTusd: r.vaultTusd.toFixed(2), verdict: r.verdict, basis: r.basis, trades15m: r.trades15m, moveBps: r.moveBps },
+    memo,
+    signature: sig,
+    sources: { mainnetSlot: r.slot, trades15m: "coingecko /onchain/networks/solana/pools/{address}", vault: "devnet token balance of the market vault" },
+  });
   return sig;
 }
 
@@ -432,18 +448,24 @@ export async function publishFlag(pda: string, r: Regate): Promise<string> {
 /** Publish a refusal as evidence (a memo costs a fee, no rent). Throttled per pool by the caller. */
 export async function publishRefusal(pool: string, e: MarketRefused): Promise<string> {
   const d = e.details;
-  const memo = `tenmon:refuse:v1 pool=${pool} sym=${d.sym ?? "?"} cost=${d.cost ?? "0"} safe=${d.safe ?? "0"} target_bps=${d.targetBps ?? "0"}${d.basis ? ` basis=${d.basis} trades15m=${d.trades15m ?? "na"}` : ""}`;
+  const memo = `tenmon:refuse:v1 pool=${pool} sym=${d.sym ?? "?"} cost=${d.cost ?? "0"} safe=${d.safe ?? "0"} target_bps=${d.targetBps ?? "0"}${d.basis ? ` basis=${d.basis} trades15m=${d.trades15m ?? "na"}` : ""}${e.canonical ? ` hash=${sha256Hex(e.canonical)}` : ""}`;
   const sig = await sendAsPublisher([memoIx(memo, publisher().publicKey)]);
   regCache = null;
+  if (e.canonical) {
+    await persistEvidence({ kind: "refuse", canonical: e.canonical, summary: { pool, ...d }, memo, signature: sig, sources: { trades15m: "coingecko /onchain/networks/solana/pools/{address}" } });
+  }
   return sig;
 }
 
 export class MarketRefused extends Error {
   details: Record<string, string>;
-  constructor(message: string, details: Record<string, string>) {
+  /** The gate input that found no safe size (stored as evidence when the refusal is published). */
+  canonical: string | null;
+  constructor(message: string, details: Record<string, string>, canonical: string | null = null) {
     super(message);
     this.name = "MarketRefused";
     this.details = details;
+    this.canonical = canonical;
   }
 }
 
@@ -465,7 +487,7 @@ function fmtStrike(x: number): string {
   return x.toPrecision(4);
 }
 
-export async function createGatedMarket(p: { pool: string; strikeMult: number; durationSecs: number }): Promise<MarketRecord & { name: string }> {
+export async function createGatedMarket(p: { pool: string; strikeMult: number; durationSecs: number }): Promise<MarketRecord & { name: string; evidence: Persisted }> {
   // pm-AMM requires end_ts ≥ now + 300 s on-chain; 360 s leaves room for clock skew (300 s failed with InvalidDuration).
   if (!(p.durationSecs >= 360 && p.durationSecs <= 24 * 3600)) throw new RangeError("Duration must be 6 minutes to 24 hours.");
   if (!(p.strikeMult > 0.5 && p.strikeMult < 2 && p.strikeMult !== 1)) throw new RangeError("Strike must be within ±50% of the current price.");
@@ -499,7 +521,7 @@ export async function createGatedMarket(p: { pool: string; strikeMult: number; d
     const why = basis === "quiet" ? ` The pool is quiet (${trades15m ?? "unknown"} trades in 15 min), so nobody may push a faked price back.` : "";
     throw new MarketRefused(`ListGate refuses: faking this resolution costs only $${usdText(cost.toNumber())}, so even a $${MIN_DEPOSIT} market would not be safe.${why}`, {
       cost: usdText(cost.toNumber()), safe: usdText(safe.toNumber()), targetBps: String(coinMoveBps), sym, basis, trades15m: String(trades15m ?? "na"),
-    });
+    }, canonicalJson(gate.report.input));
   }
 
   // 2. Create the pm-AMM market with the capped deposit.
@@ -511,13 +533,21 @@ export async function createGatedMarket(p: { pool: string; strikeMult: number; d
   // 3. Announce it on-chain (registry memo).
   const rec: MarketRecord = {
     id: res.marketId, pda: res.marketPda, pool: p.pool, strike: strike.toFixed(), sym, end: endTs, dep: deposit,
-    cost: cost.toFixed(2), safe: safe.toFixed(2), targetBps: coinMoveBps, hash: gate.report.assumptionsHash.slice(0, 16),
+    cost: cost.toFixed(2), safe: safe.toFixed(2), targetBps: coinMoveBps, hash: gate.report.assumptionsHash,
     createdSig: res.signature, createdAt: Math.floor(Date.now() / 1000), basis, trades15m,
   };
-  const memo = `tenmon:market:v1 id=${rec.id} pda=${rec.pda} pool=${rec.pool} strike=${rec.strike} sym=${rec.sym} end=${rec.end} dep=${rec.dep} cost=${rec.cost} safe=${rec.safe} target_bps=${rec.targetBps} hash=${rec.hash} basis=${basis} trades15m=${trades15m ?? "na"}`;
-  await sendAsPublisher([memoIx(memo, publisher().publicKey)]);
+  const memo = `tenmon:market:v2 id=${rec.id} pda=${rec.pda} pool=${rec.pool} strike=${rec.strike} sym=${rec.sym} end=${rec.end} dep=${rec.dep} cost=${rec.cost} safe=${rec.safe} target_bps=${rec.targetBps} hash=${rec.hash} basis=${basis} trades15m=${trades15m ?? "na"}`;
+  const memoSig = await sendAsPublisher([memoIx(memo, publisher().publicKey)]);
   regCache = null;
-  return { ...rec, name };
+  const evidence = await persistEvidence({
+    kind: "market",
+    canonical: canonicalJson(gate.report.input),
+    summary: { id: rec.id, pda: rec.pda, pool: rec.pool, strike: rec.strike, sym, end: endTs, depositTusd: deposit, costUsd: rec.cost, safeUsd: rec.safe, targetBps: coinMoveBps, basis, trades15m, createSig: res.signature },
+    memo,
+    signature: memoSig,
+    sources: { mainnetSlot: gate.report.input.pool.slot, trades15m: "coingecko /onchain/networks/solana/pools/{address}", market: "pm-AMM createMarket on devnet" },
+  });
+  return { ...rec, name, evidence };
 }
 
 // ── burner wallet transactions (built here, signed in the browser, relayed here) ──
@@ -747,11 +777,25 @@ export async function resolveMarket(pda: string): Promise<ResolutionRecord> {
 
   const series = await chartClient().ohlcv(rec.pool, "second", 15, 1000, endTs + 15);
   const r = resolveFromCandles(series.candles.map((k) => ({ t: k.t, c: k.c })), endTs, new D(rec.strike));
-  const samplesHash = createHash("sha256").update(r.samples.map((s) => `${s.at}:${s.price.toFixed()}`).join(",")).digest("hex");
+  const canonical = samplesCanonical(r.samples);
+  const samplesHash = sha256Hex(canonical);
 
   if (!acc.resolved) await c.send.resolveMarket(new PublicKey(pda), r.outcome);
-  const memo = `tenmon:resolve:v1 pda=${pda} outcome=${r.outcome} median=${r.median.toSignificantDigits(8).toFixed()} strike=${rec.strike} n=${r.samples.length} spacing=15 source=coingecko-15s samples=${samplesHash.slice(0, 32)}`;
+  // v2 (from 11 Dec) keeps the full sha256 of the samples; v1 kept its first 32 hex characters.
+  const memo = `tenmon:resolve:v2 pda=${pda} outcome=${r.outcome} median=${r.median.toSignificantDigits(8).toFixed()} strike=${rec.strike} n=${r.samples.length} spacing=15 source=coingecko-15s samples=${samplesHash}`;
   const sig = await sendAsPublisher([memoIx(memo, publisher().publicKey)]);
   regCache = null;
-  return { pda, median: r.median.toSignificantDigits(8).toFixed(), strike: rec.strike, outcome: r.outcome, n: r.samples.length, samplesHash, sig };
+  const evidence = await persistEvidence({
+    kind: "resolve",
+    canonical,
+    summary: { pda, pool: rec.pool, endTs, strike: rec.strike, median: r.median.toFixed(), outcome: r.outcome, n: r.samples.length },
+    memo,
+    signature: sig,
+    sources: {
+      candles: series.candles.map((k) => ({ t: k.t, c: k.c })),
+      endpoint: "coingecko /onchain/networks/solana/pools/{address}/ohlcv/second?aggregate=15",
+      candlesReadAt: series.at,
+    },
+  });
+  return { pda, median: r.median.toSignificantDigits(8).toFixed(), strike: rec.strike, outcome: r.outcome, n: r.samples.length, samplesHash, sig, evidence };
 }

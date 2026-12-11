@@ -3,6 +3,7 @@
 import { NotPumpSwapPoolError } from "@tenmon/data/pumpswap";
 import { deps } from "@/lib/env";
 import { BadParamsError, GateSourceError, buildGateReport, parseParams } from "@/lib/gate-service";
+import { persistEvidence } from "@/lib/evidence";
 import { explorerTx, memoText, publishMemo } from "@/lib/publish";
 
 export const dynamic = "force-dynamic";
@@ -28,7 +29,19 @@ export async function POST(req: Request): Promise<Response> {
     const r = await buildGateReport(params, deps());
     const memo = memoText(r.report, params.profile);
     const { signature, publisher } = await publishMemo(memo);
+    const o = r.report.overall;
+    const pool = r.report.input.pool;
+    // Stored after the memo, with its signature. A failed store is reported here and never undoes the publish.
+    const evidence = await persistEvidence({
+      kind: "verdict",
+      canonical: r.canonicalInput,
+      summary: { verdict: o.verdict, maxSafeUsd: o.maxSafeUsd.toFixed(2), targetBps: o.targetMoveBps, S: o.safetyFactor.toFixed(), pool: pool.address, slot: pool.slot, profile: params.profile },
+      memo,
+      signature,
+      sources: { mainnetSlot: pool.slot, reserves: "rpc (getMultipleAccounts, one slot)", quoteUsd: "coingecko /onchain/simple/networks/solana/token_price" },
+    });
     return Response.json({
+      evidence,
       signature,
       explorer: explorerTx(signature),
       publisher,
