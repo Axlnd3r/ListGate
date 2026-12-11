@@ -2,7 +2,7 @@ import { sha256Hex } from "@tenmon/core";
 import { describe, expect, it } from "vitest";
 import { buildEvidence, githubStore, nullStore, evidencePath, type Evidence } from "../lib/evidence-core";
 
-const TOKEN = "github_pat_TEST_SECRET_VALUE";
+const TOKEN = "fake-token-for-tests";
 const ev = (): Evidence =>
   buildEvidence({
     kind: "verdict",
