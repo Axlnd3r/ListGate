@@ -1,4 +1,4 @@
-.measurement { width: min(100%, 74rem); min-width: 0; margin-inline: auto; padding: 1rem; box-sizing: border-box; overflow-wrap: anywhere; }
+.measurement { width: min(100%, 74rem); min-width: 0; margin-inline: auto; box-sizing: border-box; overflow-wrap: anywhere; }
 .measurement h2 { margin-top: 2rem; }
 .measurement p { margin-block: 1rem; max-width: 75ch; }
 .measure-table { max-width: 100%; overflow-x: auto; }

@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { createCoinGeckoClient } from "@tenmon/data/coingecko";
 import { PublicKey } from "@solana/web3.js";
 import { LISTGATE_PUBLISHER } from "@tenmon/verify/report";
@@ -34,7 +34,7 @@ it("counts a threshold push and a return exactly seven seconds later", () => {
 });
 
 it("tracks consecutive pushes independently and includes censored pushes in the denominator", () => {
-  const r = measurePool([trade(0, "100"), trade(1, "110"), trade(2, "121"), trade(17, "115.5")], 500);
+  const r = measurePool([trade(0, "100"), trade(1, "110"), trade(2, "121"), trade(17, "115.5")], 500, 0);
   expect(r.delays).toEqual([null, 15]);
   expect(summarize(r.delays)).toMatchObject({ median: 15, within7: 0, within15: 50, censored: 50 });
 });
@@ -45,14 +45,20 @@ it("orders by time and block and reverses provider order for a tie within one bl
   expect(r.activity).toBeNull();
 });
 
-it("does not infer a return when the price overshoots the half-move band", () => {
-  expect(measurePool([trade(0, "100"), trade(1, "110"), trade(2, "90")], 500).delays).toEqual([null, null]);
-  expect(summarize([]).within15).toBeNull();
+it.each(["100", "90"])("counts a return to %s once, including an overshoot", price => {
+  expect(measurePool([trade(0, "100"), trade(1, "110"), trade(2, price)], 500).delays).toEqual([1]);
 });
 
-it("reports no lock for an empty registry", async () => {
-  mocks.signatures.mockResolvedValueOnce([]);
-  expect(await latestMeasurement()).toBeNull();
+it("recognizes a downward push that returns above the midpoint", () => {
+  expect(measurePool([trade(0, "100"), trade(1, "90"), trade(2, "120")], 500).delays).toEqual([1]);
+});
+
+it("excludes only unresolved pushes with strictly less than the required follow-up", () => {
+  const trades = [trade(0, "100"), trade(1, "110"), trade(2, "121"), trade(61, "121")];
+  const r = summarize(measurePool(trades, 500, 60).delays);
+  expect(r).toEqual({ pushes: 2, tooLate: 1, median: null, within7: 0, within15: 0, censored: 100 });
+  const lateOnly = summarize(measurePool(trades, 500, 61).delays);
+  expect(lateOnly).toEqual({ pushes: 2, tooLate: 2, median: null, within7: null, within15: null, censored: null });
 });
 
 it("publishes before storage and recomputes from signed evidence, refusing tampering", async () => {
@@ -77,20 +83,38 @@ it("publishes before storage and recomputes from signed evidence, refusing tampe
   const locked = await latestMeasurement();
   expect(mocks.signatures).toHaveBeenCalledWith(new PublicKey(LISTGATE_PUBLISHER), { before: undefined, limit: 1000 });
   expect(locked?.report.groups[0]).toMatchObject({ median: 7, pools: 1, trades: 3 });
-  mocks.evidence.mockResolvedValue({ ...evidence, canonical: "{}" });
-  await expect(latestMeasurement()).rejects.toThrow("does not match");
-  mocks.chain.mockResolvedValue({ signer: "other", memo, failed: false });
-  expect(await latestMeasurement()).toBeNull();
+  const now = Date.now();
+  const clock = vi.spyOn(Date, "now");
+  try {
+    mocks.evidence.mockClear().mockResolvedValue({ ...evidence, canonical: "{}" });
+    clock.mockReturnValue(now + 59_000);
+    expect(await latestMeasurement()).toEqual(locked);
+    expect(mocks.evidence).not.toHaveBeenCalled();
+    clock.mockReturnValue(now + 60_000);
+    await expect(latestMeasurement()).rejects.toThrow("does not match");
+    mocks.evidence.mockResolvedValue(evidence);
+    expect(await latestMeasurement()).toEqual(locked);
+    clock.mockReturnValue(now + 121_000);
+    mocks.chain.mockResolvedValue({ signer: "other", memo, failed: false });
+    expect(await latestMeasurement()).toBeNull();
+  } finally {
+    clock.mockRestore();
+  }
 });
 
-const dir = new URL("../../../packages/data/fixtures/coingecko/", import.meta.url);
-const fixtures = existsSync(dir) ? readdirSync(dir).filter(n => /^trades-.*\.json$/.test(n)) : [];
-it.skipIf(!fixtures.length)("measures the recorded CoinGecko responses", async () => {
-  for (const name of fixtures) {
-    const raw = readFileSync(new URL(name, dir), "utf8");
-    const client = createCoinGeckoClient({ apiKey: "", baseUrl: "https://example.test",
-      fetch: async () => new Response(raw) });
-    const response = await client.poolTrades("recorded");
-    expect(measurePool(response.value, 500).trades).toBe(JSON.parse(raw).data.length);
+const directory = new URL("../../../packages/data/fixtures/coingecko/", import.meta.url);
+it.each([
+  { address: "G75HQVadSMME1SRTTfifdRsP5Nveah2njsyS9nyf1aPy", count: 300,
+    expected: { pushes: 16, median: 0, within7: 43.75, within15: 56.25, censored: 31.25, tooLate: 0 } },
+  { address: "6mGYZYGGB5M12ve3pPzmGh4Tyhmugd4rqWqu7zSeJe4h", count: 14,
+    expected: { pushes: 2, median: null, within7: 0, within15: 0, censored: 100, tooLate: 0 } },
+])("recomputes recorded trades for $address at both follow-up cutoffs", async ({ address, count, expected }) => {
+  const raw = readFileSync(new URL(`trades-${address}.json`, directory), "utf8");
+  const client = createCoinGeckoClient({ apiKey: "", baseUrl: "https://example.test",
+    fetch: async () => new Response(raw) });
+  const { value } = await client.poolTrades(address);
+  expect(value).toHaveLength(count);
+  for (const tail of [0, 60]) {
+    expect(summarize(measurePool(value, 500, tail).delays)).toEqual(expected);
   }
 });

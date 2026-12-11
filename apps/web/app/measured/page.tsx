@@ -6,9 +6,9 @@ export const dynamic = "force-dynamic";
 type Report = NonNullable<Awaited<ReturnType<typeof latestMeasurement>>>["report"];
 const utc = (sec: number | null) => sec === null ? "—" : new Date(sec * 1000).toISOString().replace(".000Z", "Z");
 const fmt = (v: number | null) => v === null ? "—" : v.toLocaleString("en-US", { maximumFractionDigits: 2 });
-const metrics = ["Pushes", "Median return (s)", "≤7 s (%)", "≤15 s (%)", "Censored (%)"];
+const metrics = ["Pushes", "Too late to tell", "Median return (s)", "≤7 s (%)", "≤15 s (%)", "Censored (%)"];
 function Cells({ row }: { row: Report["groups"][number] | Report["pools"][number] }) {
-  return <>{[row.pushes, row.median, row.within7, row.within15, row.censored].map((v, i) => <td key={i}>{fmt(v)}</td>)}</>;
+  return <>{[row.pushes, row.tooLate, row.median, row.within7, row.within15, row.censored].map((v, i) => <td key={i}>{fmt(v)}</td>)}</>;
 }
 
 function Chart({ pools }: { pools: Report["pools"] }) {
@@ -34,11 +34,11 @@ export default async function Measured() {
   try {
     locked = await latestMeasurement();
   } catch {
-    return <main><h1>Measured price returns</h1><p>Could not verify the latest measurement.</p></main>;
+    return <main className="page measurement"><h1>Measured price returns</h1><p>Could not verify the latest measurement.</p></main>;
   }
-  if (!locked) return <main><h1>Measured price returns</h1><p>No locked measurement yet.</p></main>;
+  if (!locked) return <main className="page measurement"><h1>Measured price returns</h1><p>No locked measurement yet.</p></main>;
   const { report } = locked;
-  return <main className="measurement"><h1>Measured price returns</h1>
+  return <main className="page measurement"><h1>Measured price returns</h1>
     <p>{report.trades} trades across {report.pools.length} pools · {utc(report.first)} to {utc(report.last)}</p>
     <p>Source: computed from CoinGecko executions. Exactness: approx. All tables and the chart use the locked UTC window above.</p>
     <p>Devnet memo <code>{locked.signature}</code> · <a href={locked.rawUrl}>Download raw data</a> · <a href={`/verify/${locked.signature}`}>Re-run</a></p>
@@ -47,11 +47,13 @@ export default async function Measured() {
       Buyers receive the base token (price_to_in_usd) and sellers spend it (price_from_in_usd).
       We order trades by timestamp, then block, then reverse response order for ties within a block.</p>
     <p>A push starts when consecutive executions differ by at least {fmt(report.params.pushBps / 100)}%.
-      We look for the first later execution within half that distance of the original price.
-      A push still outside this band at the end is censored. Percentages use all pushes.
+      A return occurs when a later execution retraces at least half the move, including one that crosses the original price.
+      A returning trade cannot start another push. An unresolved push with fewer than {report.params.tailSec} seconds of
+      follow-up is counted as “too late to tell” and excluded from all percentages. Other unresolved pushes are censored.
       The median uses observed returns only.</p>
     <h2>Returns by activity</h2>
-    <p>Activity scales the trade count over the first-to-last execution span to 15 minutes.
+    <p>This page estimates activity from trades divided by their first-to-last span and scaled to 15 minutes,
+      while the gate reads CoinGecko’s transactions.m15 count at evaluation time.
       Pools without a positive span have no activity estimate and appear only in the pool table.
       Group statistics pool the pushes within each group. A dash means insufficient observations.</p>
     <div className="measure-table"><table><thead><tr>{["Activity", "Pools", "Trades", ...metrics].map(h => <th key={h}>{h}</th>)}</tr></thead>

@@ -6,7 +6,7 @@ import { LISTGATE_PUBLISHER } from "@tenmon/verify/report";
 import { getBoard } from "./board";
 import { deps } from "./env";
 import { EVIDENCE_BRANCH, EVIDENCE_REPO, persistEvidence } from "./evidence";
-import { measurement, type Dataset } from "./measure-core";
+import { DEFAULT_TAIL_SEC, measurement, type Dataset } from "./measure-core";
 import { publishMemo, publisherAddress } from "./publish";
 
 const prefix = "tenmon:measure:v1";
@@ -21,6 +21,7 @@ function parameter(value: string | undefined, fallback: number, min: number) {
 
 async function collect(): Promise<Dataset> {
   const params = {
+    tailSec: parameter(process.env.MEASURE_TAIL_SEC, DEFAULT_TAIL_SEC, 0),
     pushBps: parameter(process.env.MEASURE_PUSH_BPS, 500, 1),
     activeTrades15m: parameter(process.env.ACTIVE_TRADES_15M, 60, 0),
     minLiquidityUsd: parameter(process.env.MEASURE_MIN_LIQUIDITY_USD, 3000, 0),
@@ -72,7 +73,9 @@ export async function runMeasurement() {
     const latest = await latestMemo();
     if (latest?.blockTime && Date.now() - latest.blockTime * 1000 < interval) return null;
     lastStart = Date.now();
-    return await lockDataset(await collect());
+    const result = await lockDataset(await collect());
+    cached = undefined;
+    return result;
   } finally {
     running = false;
   }
@@ -103,7 +106,7 @@ async function latestMemo() {
   }
 }
 
-export async function latestMeasurement() {
+async function readLatestMeasurement() {
   const record = await latestMemo();
   if (!record) return null;
   const hash = record.memo.match(/\bhash=([0-9a-f]{64})\b/)?.[1];
@@ -116,4 +119,18 @@ export async function latestMeasurement() {
   if (measurementMemo(hash, report) !== record.memo) throw new Error("Measurement totals differ from memo.");
   return { ...record, report, rawUrl: evidenceUrls(EVIDENCE_REPO, EVIDENCE_BRANCH, "measure", hash).raw,
     source: "computed", inputSource: "coingecko", exactness: "approx" };
+}
+
+type MeasurementRead = ReturnType<typeof readLatestMeasurement>;
+let cached: { read: MeasurementRead; expires: number } | undefined;
+
+export function latestMeasurement(): MeasurementRead {
+  if (cached && Date.now() < cached.expires) return cached.read;
+  const entry = { read: readLatestMeasurement(), expires: Infinity };
+  cached = entry;
+  entry.read.then(
+    () => { entry.expires = Date.now() + 60_000; },
+    () => { if (cached === entry) cached = undefined; },
+  );
+  return entry.read;
 }
