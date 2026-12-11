@@ -1,0 +1,39 @@
+name: Keeper
+
+# Calls the deployed app's market keeper (devnet only) every 10 minutes. Page views also run the keeper
+# (throttled), so this only keeps markets resolving and re-checking when nobody visits.
+# Needs two repository secrets: APP_URL (e.g. https://<your-app>.vercel.app, no trailing slash) and
+# KEEPER_SECRET (the same value as the app's KEEPER_SECRET env var). Without them the job skips.
+# GitHub runs scheduled workflows from the default branch only, and may start them late.
+# https://docs.github.com/en/actions/writing-workflows/choosing-when-your-workflow-runs/events-that-trigger-workflows#schedule
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: keeper
+  cancel-in-progress: false
+
+jobs:
+  keeper:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: POST /api/keeper
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          KEEPER_SECRET: ${{ secrets.KEEPER_SECRET }}
+        run: |
+          if [ -z "$APP_URL" ] || [ -z "$KEEPER_SECRET" ]; then
+            echo "APP_URL or KEEPER_SECRET is not set; skipping."
+            exit 0
+          fi
+          code=$(curl -sS -o keeper.json -w "%{http_code}" --max-time 150 -X POST \
+            -H "Authorization: Bearer $KEEPER_SECRET" "$APP_URL/api/keeper")
+          echo "HTTP $code"
+          cat keeper.json; echo
+          [ "$code" = "200" ]
