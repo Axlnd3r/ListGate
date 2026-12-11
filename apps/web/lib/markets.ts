@@ -487,7 +487,7 @@ function fmtStrike(x: number): string {
   return x.toPrecision(4);
 }
 
-export async function createGatedMarket(p: { pool: string; strikeMult: number; durationSecs: number }): Promise<MarketRecord & { name: string; evidence: Persisted }> {
+export async function createGatedMarket(p: { pool: string; strikeMult: number; durationSecs: number }): Promise<MarketRecord & { name: string; memoSig: string; evidence: Persisted }> {
   // pm-AMM requires end_ts ≥ now + 300 s on-chain; 360 s leaves room for clock skew (300 s failed with InvalidDuration).
   if (!(p.durationSecs >= 360 && p.durationSecs <= 24 * 3600)) throw new RangeError("Duration must be 6 minutes to 24 hours.");
   if (!(p.strikeMult > 0.5 && p.strikeMult < 2 && p.strikeMult !== 1)) throw new RangeError("Strike must be within ±50% of the current price.");
@@ -547,7 +547,7 @@ export async function createGatedMarket(p: { pool: string; strikeMult: number; d
     signature: memoSig,
     sources: { mainnetSlot: gate.report.input.pool.slot, trades15m: "coingecko /onchain/networks/solana/pools/{address}", market: "pm-AMM createMarket on devnet" },
   });
-  return { ...rec, name, evidence };
+  return { ...rec, name, memoSig, evidence };
 }
 
 // ── burner wallet transactions (built here, signed in the browser, relayed here) ──
