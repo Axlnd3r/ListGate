@@ -4,11 +4,14 @@ import { NotPumpSwapPoolError } from "@tenmon/data/pumpswap";
 import { PoolExplorer } from "@/components/PoolExplorer";
 import { CreateMarket } from "@/components/CreateMarket";
 import { PublishButton } from "@/components/PublishButton";
+import { RealTokenCard } from "@/components/RealTokenCard";
 import { SourcedNumber } from "@/components/SourcedNumber";
 import { deps, rpcProvider } from "@/lib/env";
 import { tok, usd } from "@/lib/fmt";
 import { BadParamsError, GateSourceError, buildGateReport, parseParams, type GateResult } from "@/lib/gate-service";
 import { toSnapshot } from "@/lib/snapshot";
+import { coinIsQuote } from "@/lib/coin";
+import { buildRealTokenReport } from "@/lib/realtoken-service";
 
 export const dynamic = "force-dynamic";
 
@@ -66,6 +69,8 @@ export default async function PoolPage({
   const { report, crossCheck, details, cgPool } = r;
   const pool = report.input.pool;
   const symbol = cgPool?.name?.split(" / ")[0] ?? "Token";
+  const coinMint = coinIsQuote(pool.baseMint, pool.quoteMint) ? pool.quoteMint : pool.baseMint;
+  const real = await buildRealTokenReport(coinMint, deps()).catch(() => null);
 
   return (
     <main className="page">
@@ -84,6 +89,8 @@ export default async function PoolPage({
           <i /> read at slot {pool.slot.toLocaleString("en-US")} · {rpcProvider()}
         </span>
       </div>
+
+      {real && <RealTokenCard r={real} compact />}
 
       <PoolExplorer snap={toSnapshot(pool)} initialProfile={profile} initialSize={size} />
 

@@ -53,6 +53,59 @@ export interface CoinGeckoClient {
   megafilter(params: Record<string, string>): Promise<CgPool[]>;
   /** Pool candles in USD for the pool's base token, oldest first. Checked live 2026-12-07: second/minute/hour/day. */
   ohlcv(pool: string, timeframe: "second" | "minute" | "hour" | "day", aggregate: number, limit: number, beforeTs?: number): Promise<OhlcvSeries>;
+  /** Token info: CoinGecko coin id, holders, authorities, honeypot flag, GeckoTerminal score (checked live 2026-12-10). */
+  tokenInfo(mint: string): Promise<CgTokenInfo>;
+  /** Up to 30 tokens in one call: coin id and total liquidity across their pools (checked live 2026-12-10). */
+  tokensMulti(mints: string[]): Promise<CgToken[]>;
+  /** Pool search on Solana (20 pools per page); returns the distinct tokens of the pools found. */
+  searchTokens(query: string, page?: number): Promise<CgSearch>;
+}
+
+export type TriState = "yes" | "no" | "unknown";
+
+export interface CgTokenInfo {
+  mint: string;
+  symbol: string;
+  name: string;
+  coingeckoCoinId: string | null;
+  gtScore: number | null;
+  holdersCount: number | null;
+  top10Pct: Decimal | null;
+  devHoldingPct: Decimal | null;
+  mintAuthority: TriState;
+  freezeAuthority: TriState;
+  isHoneypot: TriState;
+  categories: string[];
+  at: string;
+  endpoint: string;
+}
+
+export interface CgToken {
+  mint: string;
+  symbol: string;
+  name: string;
+  coingeckoCoinId: string | null;
+  totalReserveUsd: Decimal | null;
+  at: string;
+  endpoint: string;
+}
+
+export interface CgSearch {
+  tokens: { mint: string; symbol: string; name: string; coingeckoCoinId: string | null }[];
+  pools: number;
+  at: string;
+  endpoint: string;
+}
+
+const tri = (v: unknown): TriState => (v === "yes" || v === true ? "yes" : v === "no" || v === false ? "no" : "unknown");
+function dec(v: unknown): Decimal | null {
+  if (v === null || v === undefined || v === "") return null;
+  try {
+    const d = new D(String(v));
+    return d.isFinite() ? d : null;
+  } catch {
+    return null;
+  }
 }
 
 export interface Candle {
@@ -217,6 +270,69 @@ export function createCoinGeckoClient(opts: {
     async megafilter(params) {
       const q = new URLSearchParams({ ...params, include: "base_token" }).toString();
       return withTokens(await get(`/pools/megafilter?${q}`));
+    },
+    async tokenInfo(mint) {
+      const { body, at, endpoint } = await get(`/networks/solana/tokens/${encodeURIComponent(mint)}/info`);
+      const a = (body as { data?: { attributes?: Record<string, unknown> } }).data?.attributes;
+      if (!a) throw new CoinGeckoError(404, endpoint, `CoinGecko has no token info for ${mint}.`);
+      const holders = a.holders as { count?: unknown; distribution_percentage?: { top_10?: unknown } } | null | undefined;
+      const count = Number(holders?.count);
+      const score = Number(a.gt_score);
+      return {
+        mint,
+        symbol: unescapeHtml(String(a.symbol ?? "")),
+        name: unescapeHtml(String(a.name ?? "")),
+        coingeckoCoinId: typeof a.coingecko_coin_id === "string" && a.coingecko_coin_id ? a.coingecko_coin_id : null,
+        gtScore: a.gt_score === null || a.gt_score === undefined || !Number.isFinite(score) ? null : score,
+        holdersCount: holders?.count === null || holders?.count === undefined || !Number.isFinite(count) ? null : count,
+        top10Pct: dec(holders?.distribution_percentage?.top_10),
+        devHoldingPct: dec(a.developer_holding_percentage),
+        mintAuthority: tri(a.mint_authority),
+        freezeAuthority: tri(a.freeze_authority),
+        isHoneypot: tri(a.is_honeypot),
+        categories: Array.isArray(a.categories) ? a.categories.filter((c): c is string => typeof c === "string") : [],
+        at,
+        endpoint,
+      };
+    },
+    async tokensMulti(mints) {
+      const list = [...new Set(mints)].slice(0, 30);
+      if (list.length === 0) return [];
+      const { body, at, endpoint } = await get(`/networks/solana/tokens/multi/${list.map(encodeURIComponent).join(",")}`);
+      const data = (body as { data?: { attributes?: Record<string, unknown> }[] }).data ?? [];
+      return data.flatMap((t) => {
+        const a = t.attributes;
+        if (!a || typeof a.address !== "string") return [];
+        return [
+          {
+            mint: a.address,
+            symbol: unescapeHtml(String(a.symbol ?? "")),
+            name: unescapeHtml(String(a.name ?? "")),
+            coingeckoCoinId: typeof a.coingecko_coin_id === "string" && a.coingecko_coin_id ? a.coingecko_coin_id : null,
+            totalReserveUsd: dec(a.total_reserve_in_usd),
+            at,
+            endpoint,
+          },
+        ];
+      });
+    },
+    async searchTokens(query, page = 1) {
+      const q = new URLSearchParams({ query, network: "solana", include: "base_token,quote_token", page: String(page) }).toString();
+      const { body, at, endpoint } = await get(`/search/pools?${q}`);
+      const b = body as { data?: unknown[]; included?: { type?: string; attributes?: Record<string, unknown> }[] };
+      const tokens = (b.included ?? []).flatMap((t) => {
+        const a = t.attributes;
+        if (!a || typeof a.address !== "string" || (t.type && t.type !== "token")) return [];
+        return [
+          {
+            mint: a.address,
+            symbol: unescapeHtml(String(a.symbol ?? "")),
+            name: unescapeHtml(String(a.name ?? "")),
+            coingeckoCoinId: typeof a.coingecko_coin_id === "string" && a.coingecko_coin_id ? a.coingecko_coin_id : null,
+          },
+        ];
+      });
+      return { tokens, pools: (b.data ?? []).length, at, endpoint };
     },
     async dexPools(dexId, page = 1) {
       return withTokens(

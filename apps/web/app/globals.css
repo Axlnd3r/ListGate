@@ -450,3 +450,34 @@ pre.memo b { color: var(--citrine); font-weight: 600; }
 .mt-msg { font-size: 13px; margin: 12px 0 0; }
 .mt-msg.ok { color: var(--up); } .mt-msg.bad { color: var(--citrine); }
 .mt-msg a { color: var(--fg); text-decoration: underline; }
+
+/* ── Real-token check (ListGate L-2) ── */
+.rt { background: var(--cell); border: 1px solid var(--hair); padding: 24px 28px; margin: 18px 0; }
+.rt[data-headline="STOP"] { border-color: var(--citrine); background: var(--fail-bg); }
+.rt-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.rt-badge { font: 600 11px/1 var(--mono); letter-spacing: 0.06em; padding: 7px 10px; border: 1px solid var(--hair2); color: var(--dim); white-space: nowrap; }
+.rt-badge.stop { background: var(--citrine); border-color: var(--citrine); color: #111; }
+.rt-badge.caution { color: var(--fg); border-color: var(--fg2); }
+.rt-sum { margin: 12px 0 0; font: 500 22px/1.25 var(--sans); letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.rt-real { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin-top: 14px; padding: 12px 14px; border: 1px solid var(--hair2); color: var(--fg); }
+.rt-real:hover { border-color: var(--fg); }
+.rt-real .rt-go { margin-left: auto; color: var(--citrine); font-size: 14px; }
+.rt-rows { list-style: none; margin: 16px 0 0; padding: 0; }
+.rt-rows li { display: grid; grid-template-columns: 22px 150px 1fr; gap: 10px; padding: 9px 0; border-top: 1px solid var(--hair); font-size: 14px; align-items: baseline; }
+.rt-rows .rt-label { color: var(--fg2); }
+.rt-rows .rt-detail { color: var(--dim); }
+.rt-mark { display: inline-grid; place-items: center; width: 18px; height: 18px; font: 600 11px/1 var(--mono); border: 1px solid var(--hair2); color: var(--dim); }
+.rt-rows li.fail .rt-mark { background: var(--citrine); border-color: var(--citrine); color: #111; }
+.rt-rows li.fail .rt-detail, .rt-rows li.warn .rt-detail { color: var(--fg); }
+.rt-rows li.warn .rt-mark { border-color: var(--fg2); color: var(--fg); }
+.rt-twins { margin-top: 14px; font-size: 14px; }
+.rt-twins summary { cursor: pointer; color: var(--fg2); }
+.rt-src { margin: 14px 0 0; line-height: 1.5; }
+.rt-src span[title] { border-bottom: 1px dotted var(--hair2); cursor: help; }
+.rt-err { color: var(--citrine); }
+@media (max-width: 640px) {
+  .rt { padding: 18px 16px; }
+  .rt-rows li { grid-template-columns: 22px 1fr; }
+  .rt-rows .rt-detail { grid-column: 2; }
+  .rt-sum { font-size: 19px; }
+}

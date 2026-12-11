@@ -7,3 +7,4 @@ export * from "./scenarios";
 export * from "./types";
 export * from "./verdict";
 export * from "./resolver";
+export * from "./realtoken";
