@@ -195,6 +195,26 @@ export function samplesCanonical(samples: Pick<ResolverSample, "at" | "price">[]
 
 const SAMPLE = /^(\d+):(-?\d+(?:\.\d+)?)$/;
 
+/**
+ * How much real data stood behind the samples. The median only protects a resolution when the samples come from
+ * different candles: if the pool stopped trading, every sample reuses the last candle and one print sets the result.
+ */
+export interface CandleData {
+  /** Distinct candles the samples were taken from. */
+  distinct: number;
+  /** Largest gap between a sample time and the close of the candle it used, seconds. */
+  maxAgeSec: number;
+  /** Close time (unix seconds) of the newest candle used. */
+  newestCloseAt: number;
+}
+
+export function candleDataOf(samples: Pick<ResolverSample, "at" | "candleT">[], periodSec: number): CandleData {
+  const distinct = new Set(samples.map((s) => s.candleT)).size;
+  const maxAgeSec = Math.max(...samples.map((s) => s.at - (s.candleT + periodSec)));
+  const newestCloseAt = Math.max(...samples.map((s) => s.candleT + periodSec));
+  return { distinct, maxAgeSec, newestCloseAt };
+}
+
 export interface ResolutionCheck {
   hashOk: boolean;
   hashBits: 128 | 256 | null;
@@ -202,6 +222,8 @@ export interface ResolutionCheck {
   memoFields: Record<string, string>;
   recomputed: { median: string; outcome: "yes" | "no"; n: number; spacing: number | null } | null;
   samplesFromCandles: boolean | null;
+  /** Only when the evidence holds the candles. */
+  candleData?: CandleData | null;
   checks: Check[];
   mismatches: string[];
   error?: string;
@@ -246,15 +268,17 @@ export function verifyResolution(p: { memoText: string; canonical: string; candl
     check("spacing", f.spacing, spacing === null ? null : String(spacing)),
   ];
   let samplesFromCandles: boolean | null = null;
+  let candleData: CandleData | null = null;
   const extra: string[] = [];
   if (p.candles && strike !== null) {
     try {
       const again = resolveFromCandles(p.candles, parsed[parsed.length - 1]!.at, strike, 15, parsed.length, spacing ?? 15);
       samplesFromCandles = samplesCanonical(again.samples) === p.canonical;
+      candleData = candleDataOf(again.samples, 15);
     } catch {
       samplesFromCandles = false;
     }
     if (!samplesFromCandles) extra.push("samples_from_candles");
   }
-  return { hashOk: h.ok, hashBits: bits, hashNote, memoFields: f, recomputed, samplesFromCandles, checks, mismatches: finish(checks, extra) };
+  return { hashOk: h.ok, hashBits: bits, hashNote, memoFields: f, recomputed, samplesFromCandles, candleData, checks, mismatches: finish(checks, extra) };
 }

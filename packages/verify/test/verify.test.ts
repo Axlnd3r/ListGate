@@ -110,6 +110,37 @@ describe("checkRecord (what pnpm verify prints)", () => {
     const r = checkRecord({ memoText: m, evidence: evidence({ kind: "resolve", hash: sha256Hex(c), canonical: c, memo: m, sources: { candles } }), ...chain });
     expect(r.status).toBe("VERIFIED");
     expect(r.lines.find((l) => l.name === "samples follow from the stored CoinGecko candles")!.ok).toBe(true);
+    expect(r.warnings).toEqual([]);
+    expect(r.notes.join(" ")).toMatch(/from 30 distinct CoinGecko candles/);
+  });
+
+  it("a resolution whose pool stopped trading: still VERIFIED, with a thin-data warning (Bichon, 8 Dec)", () => {
+    // The last candle closes 86 minutes before the end, at an outlier price: every sample reuses it.
+    const END = 1_765_500_000;
+    const last = END - 86 * 60 - 15;
+    const candles = [...Array.from({ length: 20 }, (_, i) => ({ t: last - (20 - i) * 15, c: 0.00008 })), { t: last, c: 0.0714 }];
+    const res = resolveFromCandles(candles, END, new D("0.00004151"));
+    const c = samplesCanonical(res.samples);
+    const m = `tenmon:resolve:v2 pda=X outcome=${res.outcome} median=${res.median.toSignificantDigits(8).toFixed()} strike=0.00004151 n=30 spacing=15 source=coingecko-15s samples=${sha256Hex(c)}`;
+    const r = checkRecord({ memoText: m, evidence: evidence({ kind: "resolve", hash: sha256Hex(c), canonical: c, memo: m, sources: { candles } }), ...chain });
+    expect(r.status).toBe("VERIFIED");
+    expect(r.headline).toMatch(/thin data/);
+    expect(r.warnings.join(" ")).toMatch(/only 1 distinct CoinGecko candle;.*one print set the outcome/);
+    expect(r.warnings.join(" ")).toMatch(/up to 86 min before a sample/);
+  });
+
+  it("an active pool with some 15-second gaps: a note, not a warning (AU79, 11 Dec)", () => {
+    // A trade every other 15 s window: 15 distinct candles for 30 samples, none older than 30 s.
+    const END = 1_765_500_000;
+    const candles = Array.from({ length: 40 }, (_, i) => ({ t: END - 1200 + i * 30, c: 0.6 + (i % 3) * 0.001 }));
+    const res = resolveFromCandles(candles, END, new D("0.6316"));
+    const c = samplesCanonical(res.samples);
+    const m = `tenmon:resolve:v2 pda=X outcome=${res.outcome} median=${res.median.toSignificantDigits(8).toFixed()} strike=0.6316 n=30 spacing=15 source=coingecko-15s samples=${sha256Hex(c)}`;
+    const r = checkRecord({ memoText: m, evidence: evidence({ kind: "resolve", hash: sha256Hex(c), canonical: c, memo: m, sources: { candles } }), ...chain });
+    expect(r.status).toBe("VERIFIED");
+    expect(r.warnings).toEqual([]);
+    expect(r.headline).not.toMatch(/thin data/);
+    expect(r.notes.join(" ")).toMatch(/fewer than the 16 the median assumes/);
   });
 });
 

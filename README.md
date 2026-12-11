@@ -1,6 +1,6 @@
 # ListGate
 
-**Know what it costs to fake a price before you size a position on it.** · **Live app:** TODO(user): live URL · **Demo video:** TODO(user): video URL · Judges: start at `/judges`
+**Know what it costs to fake a price before you size a position on it.** · **Live app:** https://listgate.vercel.app · **Demo video:** TODO(user): video URL · Judges: start at `/judges`
 
 ListGate checks a Solana token before a market or a trader relies on its price. It answers three questions:
 
@@ -67,7 +67,13 @@ The rules are deterministic, and every row carries its source and time. The answ
    - percolator's keeper median: 26 samples 7 s apart, so the attacker must win 14 and hold about 91 s (values read from `percolator-oracle-keeper` @3537cf0);
    - ListGate's resolver median: 30 samples 15 s apart, so the attacker must win 16 and hold about 225 s.
 4. **Compare to the prize.** Prize = position × move, and ratio = cheapest cost ÷ prize. The verdict is PASS at a ratio of 3 or more (the safety factor, a policy choice), WARN between 1 and 3, and FAIL below 1. Max safe size is the position at which every move still costs at least 3× its prize ([`verdict.ts`](packages/core/src/verdict.ts), [`gate.ts`](packages/core/src/gate.ts)).
-5. **Publish.** The server recomputes the report and writes an SPL Memo to devnet with the sha256 of the exact inputs (see [Re-run any verdict](#re-run-any-verdict)).
+5. **What flips it.** Under every verdict card, one line says what would change it. For example, the AU79/SOL pool at mainnet slot 480,092,345 (11 Dec 2026), keeper median, a $1,000 market, FAIL: *"WARN at or below $268 · PASS at or below $89.36 · same verdict under every oracle ListGate models"*. Each point is found by re-running the gate (bisection on the market size, and on both reserves scaled down together), not by a formula, so it stays true for whatever the gate computes:
+   - the market size at which the verdict turns WARN and FAIL, same pool and oracle (to the cent; the WARN point equals max safe size);
+   - the verdict at the same size under each oracle profile ListGate models;
+   - the drop in quote depth (liquidity removed, price unchanged) at which it turns WARN and FAIL.
+
+   About 60 re-runs per card. Code: [`flips.ts`](packages/core/src/flips.ts), tests for consistency with max safe size and for monotonicity in [`flips.test.ts`](packages/core/test/flips.test.ts).
+6. **Publish.** The server recomputes the report and writes an SPL Memo to devnet with the sha256 of the exact inputs (see [Re-run any verdict](#re-run-any-verdict)).
 
 Every number carries its source (`rpc`, `coingecko`, `computed`, `assumed`, `manual`), its slot or time, and its exactness (`exact`, `approx`, `assumed`, `unverified`). Hover any labelled number in the app.
 
@@ -92,6 +98,7 @@ Trust, stated plainly:
 - pm-AMM has no oracle. The market's authority resolves it, and here that authority is ListGate, using CoinGecko candles.
 - Near the strike, any yes/no market is cheap to tip. The 3× bar holds for the move priced at open, not for the last cent before the strike.
 - ListGate stops its own buy button on a flagged market, but pm-AMM is permissionless, so ListGate cannot stop direct trades.
+- The median needs trades in its window. If a pool stops trading, CoinGecko has no new candles and every sample reuses the last one. Real case: the Bichon market (ended 8 Dec 10:55 UTC, resolved 11 Dec) took all 30 samples from one candle that closed 86 minutes before the end, at an outlier print, and resolved YES. The re-run matches the memo, and `/verify` and `pnpm verify` now warn about it ("thin data"). The resolver itself does not yet refuse such a window.
 
 Code: [`apps/web/lib/markets.ts`](apps/web/lib/markets.ts), resolver [`packages/core/src/resolver.ts`](packages/core/src/resolver.ts).
 
@@ -99,7 +106,10 @@ Code: [`apps/web/lib/markets.ts`](apps/web/lib/markets.ts), resolver [`packages/
 
 ```
 GET  /api/gate?pool=<PumpSwap pool>&profile=KEEPER_MEDIAN|SPOT_AT_READ|RESOLVER_MEDIAN&size=<USD>
-     → 200 { overall: { verdict, ratio, maxSafeUsd, ... }, perTarget, pushTable, input, assumptionsHash, crossCheck }
+     → 200 { overall: { verdict, ratio, maxSafeUsd, ... }, perTarget, pushTable, input, assumptionsHash, crossCheck,
+             flips: { verdict, sizeUsd, size: { warnAboveUsd, failAboveUsd }, profiles: [{ kind, verdict, current }],
+                      depth: { warnAtDropPct, failAtDropPct }, sentence } }
+             (null = never flips up to $1e15 / nothing at stake; a depth drop of 0 = already there)
      → 400 not a PumpSwap pool / bad params · 502 { error, source } (no numbers on a failed source)
 GET  /api/realtoken?mint=<mint>                   → the real-token check, every row with source and time
 POST /api/publish?pool=...&profile=...&size=...   → { signature, explorer, memo, hash, canonicalInput }   (devnet)
@@ -150,6 +160,8 @@ Every record ListGate publishes on devnet carries a sha256 hash in its memo:
 
 From 11 Dec 2026 the exact input behind each record is stored in the public repo [`Axlnd3r/listgate-evidence`](https://github.com/Axlnd3r/listgate-evidence) at `evidence/<kind>/<hash>.json`. For a resolution, that includes the CoinGecko candles it was read from.
 
+**In the browser:** [`/verify`](https://listgate.vercel.app/verify) lists the publisher's latest records; `/verify/<signature>` runs the same checks as the CLI on the server and shows the memo, the evidence file, every number next to its re-run, and the commit that produced it. **Tamper with one number** copies the stored input, raises one value by 1% (`pool.quoteReserve`, or one price sample of a resolution), and re-runs it in your browser: the hash no longer matches, so the record is **REFUSED**, and the page shows what the fake input would have said. Nothing is written. Every place that shows a published record links to its re-run: the pool page after Publish, each market card, and the market page's evidence panels. [`/refusals`](https://listgate.vercel.app/refusals) lists every market ListGate refused (`tenmon:refuse:v1`) and every market where it stopped buys (`tenmon:flag:v2`, FAIL), with the cost and payout at that moment, plus the other ways ListGate says no.
+
 Anyone can re-run a record with no key and no account:
 
 ```bash
@@ -162,7 +174,8 @@ pnpm verify --file <evidence.json>         # offline, for a file you have
 1. reads the transaction from public devnet RPC and checks it was signed by ListGate's publisher `6ZRPW2RFyk9Qt8Hvhi61i6ay4HLNxsys1b1CkuB7Rg12`;
 2. fetches the evidence file and hashes the stored input;
 3. rebuilds every Decimal from it and recomputes the record with this repo's code;
-4. prints each memo number next to its re-run, and exits 0 only if all of them match.
+4. prints each memo number next to its re-run, and exits 0 only if all of them match;
+5. for a resolution, counts how many distinct CoinGecko candles stood behind the 30 samples and how old they were, and warns ("thin data") when at most 3 candles, or a candle 5+ minutes old, set the outcome. These two thresholds are policy, not measurements.
 
 Records from 11 Dec 2026 that anyone can re-run now:
 
@@ -195,7 +208,7 @@ pnpm install --frozen-lockfile
 pnpm typecheck && pnpm test
 ```
 
-The tests need no keys. On 11 Dec 2026 they ran 148 passed and 3 skipped: core 93, verify 11, data 18 (1 skipped), web 26 (2 skipped). The skipped ones are live tests. They include hand-computed vectors, property tests, and fixtures recorded from mainnet.
+The tests need no keys. On 11 Dec 2026 they ran 165 passed and 3 skipped: core 108, verify 13, data 18 (1 skipped), web 26 (2 skipped). The skipped ones are live tests. They include hand-computed vectors, property tests, and fixtures recorded from mainnet.
 
 To run the app, copy [`.env.example`](.env.example) to `apps/web/.env.local` and fill in at least `COINGECKO_API_KEY`, `COINGECKO_BASE_URL` and `MAINNET_RPC_URL`. Never commit it. Each variable is explained in the file. Then:
 
@@ -213,6 +226,7 @@ Publishing and ListGate Markets also need `DEVNET_RPC_URL` and `PUBLISHER_SECRET
   - **Real-token check** (10 Dec, [`d9bc90c`](https://github.com/Axlnd3r/ListGate/commit/d9bc90c)): a separate feature driven by CoinGecko token data.
   - **Repo clean-up for judges** (11 Dec): `.env.example` matched to the code, an honest RPC footer, Node 22/24 test fixes, and a deploy guide.
   - **Re-run any record** (11 Dec): stored evidence for every devnet record, memo v2 with full hashes, and a keyless `pnpm verify`.
+  - **Verify in the browser, what flips, refusals** (11–12 Dec): `/verify` with Tamper, "Re-run" links on every published record, a "what flips it" line under every verdict (and `flips` in `/api/gate`), `/refusals`, and the thin-data warning on resolutions.
 
 ## What ListGate does not catch
 

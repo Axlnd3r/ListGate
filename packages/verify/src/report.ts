@@ -1,6 +1,7 @@
 // Decide what a record proves, from its memo and its evidence file. Pure; the CLI and its tests share it.
 import {
   evidenceRef,
+  resolverMedian,
   parseMemo,
   sha256Hex,
   verifyGateRecord,
@@ -108,6 +109,24 @@ export function checkRecord(r: RecordInput): Report {
     const candles = candlesOf(e);
     const v = verifyResolution({ memoText: r.memoText, canonical: e.canonical, ...(candles ? { candles } : {}) });
     notes.push(`Samples hash: ${v.hashNote}.`);
+    const cd = v.candleData;
+    if (cd) {
+      const needed = resolverMedian().samplesNeeded.value;
+      const age = (x: number) => (x >= 120 ? `${Math.round(x / 60)} min` : `${x} s`);
+      const closed = new Date(cd.newestCloseAt * 1000).toISOString().replace(".000Z", "Z");
+      // Policy thresholds (not measurements): a warning when at most 3 candles, or a candle 5+ minutes old, stood
+      // behind the samples, i.e. the pool had (almost) stopped trading. CoinGecko has no 15-second candle for a
+      // window with no trade, so some reuse is normal on an active pool and is only noted.
+      const n = v.recomputed?.n ?? "?";
+      const s = (k: number) => (k === 1 ? "" : "s");
+      if (cd.distinct < needed && (cd.distinct <= 3 || cd.maxAgeSec >= 300)) {
+        warnings.push(
+          `Thin data: the ${n} samples came from only ${cd.distinct} distinct CoinGecko candle${s(cd.distinct)}; the newest closed at ${closed}, up to ${age(cd.maxAgeSec)} before a sample. The pool had (almost) stopped trading, so ${cd.distinct === 1 ? "one print" : "a few prints"} set the outcome and the median (which assumes ${needed} independent prices) did not protect it. The arithmetic re-runs; the outcome is weakly supported.`,
+        );
+      } else if (cd.distinct < needed) {
+        notes.push(`Samples came from ${cd.distinct} distinct CoinGecko candles, fewer than the ${needed} the median assumes (no candle exists for a 15-second window without a trade); the oldest was ${age(cd.maxAgeSec)} older than its sample.`);
+      } else notes.push(`Samples came from ${cd.distinct} distinct CoinGecko candles; the oldest was ${age(cd.maxAgeSec)} older than its sample.`);
+    }
     if (v.samplesFromCandles !== null) {
       v.checks.push({ name: "samples follow from the stored CoinGecko candles", memo: "yes", recomputed: v.samplesFromCandles ? "yes" : "no", ok: v.samplesFromCandles });
     }
@@ -131,7 +150,11 @@ export function checkRecord(r: RecordInput): Report {
   return {
     status: ok ? "VERIFIED" : "FAILED",
     kind: ref.kind,
-    headline: ok ? `Re-run matches: every number in the ${ref.kind} memo was recomputed from the stored input.` : `Re-run does NOT match the ${ref.kind} memo.`,
+    headline: ok
+      ? warnings.some((w) => w.startsWith("Thin data"))
+        ? `Re-run matches the ${ref.kind} memo, but the samples rest on thin data (see the warning).`
+        : `Re-run matches: every number in the ${ref.kind} memo was recomputed from the stored input.`
+      : `Re-run does NOT match the ${ref.kind} memo.`,
     lines,
     notes,
     warnings,

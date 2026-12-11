@@ -20,7 +20,7 @@ export function MarketEvidence({ m }: { m: MarketDetail }) {
         <EvidenceRow label="Opening deposit" value={number(m.dep) + " " + m.collateral} source={"Devnet creation memo · recorded amount · " + created}/>
         <EvidenceRow label="Vault at read" value={m.vaultTusd === null ? "Unavailable" : number(m.vaultTusd) + " " + m.collateral} source={"Devnet RPC · rounded for display · " + read}/>
         <EvidenceRow label="Gate hash" value={m.hash || "Unavailable"} source={"Devnet creation memo · exact stored digest · " + created}/>
-      </dl><small className="mx-source">Devnet RPC · read {read}</small>
+      </dl><small className="mx-source">Devnet RPC · read {read} · <a href={`/verify/${m.createdSig}`}>Re-run this sizing</a>{m.flag && <> · <a href={`/verify/${m.flag.sig}`}>Re-run the flag</a></>}</small>
     </section>
     <section className="mx-panel"><h2>Resolution evidence</h2>
       <dl className="mx-ledger">
@@ -28,10 +28,10 @@ export function MarketEvidence({ m }: { m: MarketDetail }) {
         {r && <><EvidenceRow label="Median" value={"$" + r.median} source={memo + ". Computed from CoinGecko candle closes."}/>
           <EvidenceRow label="Samples" value={String(r.n)} source={memo}/>
           <EvidenceRow label="Outcome" value={r.outcome.toUpperCase()} source={memo}/>
-          <EvidenceRow label="sha256 prefix" value={r.samplesHash || "Unavailable"} source={memo}/></>}
+          <EvidenceRow label="Samples sha256" value={r.samplesHash || "Unavailable"} source={memo}/></>}
         <EvidenceRow label="Sample spacing" value="15 s" source={"Resolver configuration · exact interval for this market ending " + utc(m.end)}/>
       </dl>
-      <small className="mx-source">{r ? <a href={explorer("tx",r.sig)}>Resolution memo ↗</a> : m.resolved ? "Memo unavailable" : "Awaiting resolution memo"} · Devnet RPC · {read}</small>
+      <small className="mx-source">{r ? <><a href={explorer("tx",r.sig)}>Resolution memo ↗</a> · <a href={`/verify/${r.sig}`}>Re-run this resolution</a></> : m.resolved ? "Memo unavailable" : "Awaiting resolution memo"} · Devnet RPC · {read}</small>
     </section></div>;
 }
 

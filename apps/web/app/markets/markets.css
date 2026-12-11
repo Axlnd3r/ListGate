@@ -207,3 +207,6 @@
 .mx-input button { white-space: nowrap; }
 .mx-pool { font-size: 11px; color: #9d9d9d; margin-left: 8px; }
 .mx-gate-now[data-state="warn"] { border-color: #6c6c6c; }
+.mx-card-wrap { display: grid; align-content: start; gap: 6px; min-width: 0; }
+.mx-rerun { font: 11px/1.4 var(--mono); color: #8a8a8f; padding: 0 4px; }
+.mx-rerun a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }

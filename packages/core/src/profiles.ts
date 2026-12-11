@@ -101,6 +101,23 @@ export function resolverMedian(): OracleProfile {
   return medianProfile("RESOLVER_MEDIAN", 30, new D(15), "manual", "exact");
 }
 
+/**
+ * The profile ListGate uses for each kind (the same three the web app offers). SPOT_AT_READ assumes the consumer
+ * reads pool spot inside the attacker's transaction (worst case), labelled "assumed".
+ */
+export function defaultProfile(kind: ProfileKind, at: string = PROFILE_AT): OracleProfile {
+  if (kind === "SPOT_AT_READ") {
+    return spotAtRead({
+      value: true,
+      source: "assumed",
+      at,
+      exactness: "assumed",
+      note: "Assumes the consumer reads pool spot inside the same transaction (worst case).",
+    });
+  }
+  return kind === "KEEPER_MEDIAN" ? keeperMedian() : resolverMedian();
+}
+
 /** Spot move needed for a target oracle move. Equal for the three median/spot profiles. */
 export function spotMoveBps(_profile: OracleProfile, targetMoveBps: number): number {
   return targetMoveBps;
