@@ -197,7 +197,20 @@ Two numbers in the model are assumptions today, and the app labels them `assumed
 - arbitrage closes a pushed price within one slot (`DEFAULT_ARB_CLOSE_SEC`, [`scenarios.ts`](packages/core/src/scenarios.ts));
 - a pool with at least 60 trades in 15 minutes counts as busy (`ACTIVE_TRADES_15M`, [`markets.ts`](apps/web/lib/markets.ts)).
 
-Open `/measured` on the running app to see the latest dataset committed by the devnet publisher. ListGate verifies the stored trades against the memo and recomputes return times for busy and quiet pools. The page estimates activity by scaling trades over their first-to-last span to 15 minutes, while the gate reads CoinGecko’s `transactions.m15` count at evaluation time. The page displays results only after verification. Execution prices and second-resolution timestamps limit what this observation can establish about arbitrage within a slot.
+**First locked run, 11 Dec 2026** (memo [`5NhDd84B…`](https://explorer.solana.com/tx/5NhDd84BG9Nmg5utAmAQHno1RCwxmptGw1qPsb1xSgpJtoUfjmqErbL81PeNgsKxoMtdaFEVD8ED5a92fM1cmZRE?cluster=devnet); re-run with `pnpm verify 5NhDd84BG9Nmg5utAmAQHno1RCwxmptGw1qPsb1xSgpJtoUfjmqErbL81PeNgsKxoMtdaFEVD8ED5a92fM1cmZRE` or at [/verify](https://listgate.vercel.app/verify/5NhDd84BG9Nmg5utAmAQHno1RCwxmptGw1qPsb1xSgpJtoUfjmqErbL81PeNgsKxoMtdaFEVD8ED5a92fM1cmZRE)): 51 PumpSwap pools (the board plus the newest pools with at least $3k liquidity), 14,586 CoinGecko trades between 05:53 and 08:13 UTC. A push is a move of 5% or more between consecutive trades; it returned when a later trade retraced at least half of it.
+
+| Pools (activity from the trade window) | Pools | Pushes | Back within 7 s | Within 15 s | Not back in the window | Median |
+|---|---:|---:|---:|---:|---:|---:|
+| 60+ trades per 15 min | 49 | 100 (2 too late to tell) | 79.6% | 85.7% | 3.1% | 0 s |
+| below 60 | 2 | 1 | n/a | n/a | n/a | n/a |
+
+What this does and does not show:
+- **Busy pools usually correct a push within one keeper interval** (7 s): 4 in 5 pushes. That supports pricing busy pools with correction, but 1 in 5 took longer, so the headline can overstate the cost; the app always shows the low case (nobody corrects) next to it.
+- **The 60-trade threshold is not tested**: only 2 quiet pools and 1 push fell below it. `ACTIVE_TRADES_15M` stays `assumed`.
+- **One slot (0.4 s) cannot be tested** with second-level timestamps; a median of 0 s means "within the same second" at best. `DEFAULT_ARB_CLOSE_SEC` stays `assumed`.
+- Activity on /measured is estimated from each pool's trade window (trades ÷ span × 15 min); the gate itself reads CoinGecko's `transactions.m15` when it prices a market. Execution prices are not mid prices; the trade feed holds up to 300 trades per pool; only pools still listed were sampled; a return does not prove who corrected it.
+
+[/measured](https://listgate.vercel.app/measured) recomputes every number from the stored dataset after checking it against the memo. No gate threshold was changed because of this run.
 
 ## Setup
 
