@@ -76,12 +76,19 @@ Pekerja memakai akun GitHub Anda untuk push, jadi pagar ini yang mencegah salah 
 **Langkah 2: login OpenCode (untuk DeepSeek)**
 DeepSeek dijalankan lewat OpenCode dengan akun OpenCode Anda, jadi tidak perlu API key DeepSeek.
 1. Buka terminal **Ubuntu (WSL)** dan ketik `opencode auth login`.
-2. Pilih **OpenCode**, lalu login dengan akun OpenCode Anda yang berlangganan **Go** (biasanya lewat browser). Cara lain: ketik `opencode`, lalu `/connect` → **OpenCode**.
+2. Pilih **OpenCode**, lalu login dengan akun OpenCode Anda (gratis; biasanya lewat browser). Cara lain: ketik `opencode`, lalu `/connect` → **OpenCode**.
 3. Bilang ke Claude: **"opencode sudah login"**. Claude akan mencari nama model DeepSeek V4.1 Flash di akun Anda dan memasangnya.
 
-**Langkah 3: masuk ke Antigravity dan Codex (di terminal WSL)**
-1. Ketik `agy`, pilih **Google OAuth**, dan login dengan akun Google Anda. Setelah selesai, keluar dengan `/exit` atau Ctrl+C.
-2. Codex di WSL sudah login dengan ChatGPT. Kalau nanti diminta login lagi, ikuti petunjuknya.
+**Langkah 3: pasang dan masuk ke Antigravity dan Codex (di terminal WSL)**
+1. Pasang **bubblewrap** (alat "kurungan" yang dibutuhkan Codex): `sudo apt install -y bubblewrap`.
+2. Pasang agy dengan **cara resmi Google**, bukan lewat snap. Versi snap dibuat pihak lain, dan ia mengurung agy sehingga Node 24 dan login git tidak terlihat.
+   - `sudo snap remove --purge antigravity-cli` (kalau sebelumnya terpasang lewat snap; `--purge` ikut menghapus data login lamanya);
+   - `curl -fsSL https://antigravity.google/cli/install.sh | bash`;
+   - tutup lalu buka lagi terminalnya, lalu cek `command -v agy`. Hasilnya harus `/home/<nama>/.local/bin/agy`.
+3. Ketik `agy`, pilih **Google OAuth**, dan login dengan akun Google Anda. Setelah selesai, keluar dengan `/exit` atau Ctrl+C.
+4. Codex di WSL sudah login dengan ChatGPT. Kalau nanti diminta login lagi, ikuti petunjuknya.
+
+**Penting:** pekerja selalu dijalankan dengan `tenmon <pekerja> <kartu>`. **Jangan** mengetik `codex`, `agy` atau `opencode` langsung di folder `/mnt/c/.../ListGate`. Folder itu milik Claude dan berisi catatan privat.
 
 **Langkah 4: uji coba ketiga pekerja (kartu V-00)**
 Buka **tiga** jendela terminal WSL dan ketik satu perintah di tiap jendela:
@@ -127,7 +134,21 @@ Aturannya:
 
 - [x] **OrbitFlare**: akses sudah didapat (4 Des). Catat tanggal berakhirnya paket gratis dari dashboard OrbitFlare dan beri tahu Claude.
 - [ ] **Helius**: daftar di dashboard.helius.dev, lalu kirim email akun lewat Telegram ke **@bradyowen** untuk minta Developer plan gratis 1 bulan. *(Sedang diproses, 4 Des. Kunci gratisnya sudah bisa dipakai sambil menunggu.)*
-- [ ] **Kunci Analyst CoinGecko**: isi form akses dari halaman track CoinGecko **sebelum 12 Des 23:59 UTC (13 Des 06:59 WIB)**.
+- [x] **Kunci Analyst CoinGecko**: sudah diterima (4 Des).
+
+**Tempat semua kunci:** satu file di WSL, `~/.config/tenmon/.env`. File ini di luar folder repo, dan semua pekerja dilarang membukanya.
+1. Di terminal Ubuntu: `mkdir -p ~/.config/tenmon && nano ~/.config/tenmon/.env`. Pakai `nano`, bukan `echo`, supaya kunci tidak tercatat di riwayat terminal.
+2. Isi seperti ini, lalu simpan (Ctrl+O, Enter, Ctrl+X):
+   ```
+   COINGECKO_API_KEY=<kunci Analyst>
+   COINGECKO_BASE_URL=https://pro-api.coingecko.com/api/v3
+   ORBITFLARE_RPC_URL=<URL RPC dari dashboard OrbitFlare>
+   ORBITFLARE_WS_URL=<URL WebSocket dari dashboard OrbitFlare>
+   MAINNET_RPC_URL=<sama persis dengan ORBITFLARE_RPC_URL untuk sekarang>
+   HELIUS_API_KEY=<menyusul>
+   ```
+3. Kunci file-nya: `chmod 600 ~/.config/tenmon/.env`.
+4. **Jangan** taruh kunci di folder `~/tenmon/...` atau `/mnt/c/.../ListGate`, dan jangan pernah tempel kunci di chat mana pun.
 - [ ] **Daftar di hackathon Solana**: hackathons.solana.com, halaman *Perps and Prediction Markets*.
 - [x] **Ruleset GitHub** untuk `main` dan `ops` (bagian 4, langkah 1). Dicek Claude 4 Des.
 - [ ] **Login OpenCode** di WSL (bagian 4, langkah 2).
