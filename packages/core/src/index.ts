@@ -10,3 +10,4 @@ export * from "./resolver";
 export * from "./realtoken";
 export * from "./parse";
 export * from "./verify";
+export * from "./flips";
