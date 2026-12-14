@@ -9,6 +9,7 @@ import {
   keeperMedian,
   memoUsd,
   parseMemo,
+  passingCents,
   resolveFromCandles,
   resolverMedian,
   runGate,
@@ -74,12 +75,30 @@ describe("verifyVerdict", () => {
   const canonical = canonicalJson(i);
   const memo = verdictMemoOf(i);
 
+  it("floors actionable USD limits without dropping an exact cent or rounding up dust", () => {
+    for (const [amount, expected] of [["603.725807", "603.72"], ["603.72", "603.72"], ["0.00999", "0.00"], ["123456789012.999", "123456789012.99"]] as const) {
+      expect(passingCents(new D(amount)).toFixed(2)).toBe(expected);
+    }
+  });
+
+  it("publishes a whole cent that still passes, and verifies legacy rounding separately", () => {
+    const raw = runGate(i).overall.maxSafeUsd;
+    const cent = raw.toDecimalPlaces(2, D.ROUND_DOWN);
+    expect(memo.startsWith("tenmon:v2 ")).toBe(true);
+    expect(evidenceRef(parseMemo(memo)!)?.kind).toBe("verdict");
+    expect(parseMemo(memo)!.fields.max_safe_usd).toBe(cent.toFixed(2));
+    expect(runGate(input(cent.toFixed())).overall.verdict).toBe("PASS");
+    expect(runGate(input(cent.plus("0.01").toFixed())).overall.verdict).not.toBe("PASS");
+    const legacy = memo.replace("tenmon:v2", "tenmon:v1").replace(/max_safe_usd=\S+/, `max_safe_usd=${raw.toFixed(2)}`);
+    expect(verifyVerdict({ memoText: legacy, canonical }).mismatches).toEqual([]);
+  });
+
   it("an honest record: hash and every recomputed field match", () => {
     const v = verifyVerdict({ memoText: memo, canonical });
     expect(v.hashOk).toBe(true);
     expect(v.mismatches).toEqual([]);
     const o = runGate(i).overall;
-    expect(v.recomputed).toEqual({ verdict: o.verdict, maxSafeUsd: o.maxSafeUsd.toFixed(2), targetBps: o.targetMoveBps, S: "3" });
+    expect(v.recomputed).toEqual({ verdict: o.verdict, maxSafeUsd: o.maxSafeUsd.toFixed(2, D.ROUND_DOWN), targetBps: o.targetMoveBps, S: "3" });
     expect(v.memoFields.verdict).toBe(o.verdict);
   });
 

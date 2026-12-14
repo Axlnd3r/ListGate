@@ -5,6 +5,7 @@ import { canonicalJson, sha256Hex } from "./canonical";
 import { D } from "./decimal";
 import { runGate, type GateInput, type GateReport } from "./gate";
 import { parseGateInput } from "./parse";
+import { passingCents } from "./verdict";
 import { candleDataOf, isThin, medianOf, resolveFromCandles, type CandleData, type PriceCandle, type ResolverSample } from "./resolver";
 
 export type RecordKind = "verdict" | "market" | "flag" | "refuse" | "resolve" | "measure";
@@ -24,6 +25,7 @@ export interface Check {
 
 const PREFIX_KIND: Record<string, RecordKind> = {
   "tenmon:v1": "verdict",
+  "tenmon:v2": "verdict",
   "tenmon:market:v1": "market",
   "tenmon:market:v2": "market",
   "tenmon:flag:v2": "flag",
@@ -34,18 +36,18 @@ const PREFIX_KIND: Record<string, RecordKind> = {
   "tenmon:measure:v1": "measure",
 };
 
-/** The `tenmon:v1` verdict memo, exactly as ListGate publishes it (apps/web/lib/publish.ts). */
+/** v2 records a usable whole-cent limit. Published v1 memos used nearest-cent rounding. */
 export function verdictMemo(report: GateReport): string {
   const o = report.overall;
   return [
-    "tenmon:v1",
+    "tenmon:v2",
     `verdict=${o.verdict}`,
     `hash=${report.assumptionsHash}`,
     `pool=${report.input.pool.address}`,
     `slot=${report.input.pool.slot}`,
     `profile=${report.input.profile.kind}`,
     `target_bps=${o.targetMoveBps}`,
-    `max_safe_usd=${o.maxSafeUsd.toFixed(2)}`,
+    `max_safe_usd=${passingCents(o.maxSafeUsd).toFixed(2)}`,
     `S=${o.safetyFactor.toFixed()}`,
   ].join(" ");
 }
@@ -139,10 +141,10 @@ function finish(checks: Check[], extra: string[] = []): string[] {
   return [...checks.filter((c) => !c.ok).map((c) => c.name), ...extra];
 }
 
-/** A `tenmon:v1` verdict memo against its stored canonical input. */
+/** Reproduce the rounding rule of the original verdict memo. */
 export function verifyVerdict(p: { memoText: string; canonical: string }): VerdictCheck {
   const memo = parseMemo(p.memoText);
-  if (!memo || memo.prefix !== "tenmon:v1") throw new RangeError("not a verdict memo (tenmon:v1).");
+  if (!memo || (memo.prefix !== "tenmon:v1" && memo.prefix !== "tenmon:v2")) throw new RangeError("not a verdict memo.");
   const f = memo.fields;
   const h = hashCheck(f.hash, p.canonical);
   const r = rerun(p.canonical);
@@ -155,7 +157,8 @@ export function verifyVerdict(p: { memoText: string; canonical: string }): Verdi
     return { hashOk: h.ok, memoFields: f, recomputed: null, checks: [h], mismatches: finish([h], ["input"]), error: (e as Error).message };
   }
   const o = report.overall;
-  const recomputed = { verdict: o.verdict, maxSafeUsd: o.maxSafeUsd.toFixed(2), targetBps: o.targetMoveBps, S: o.safetyFactor.toFixed() };
+  const limit = memo.prefix === "tenmon:v1" ? o.maxSafeUsd : passingCents(o.maxSafeUsd);
+  const recomputed = { verdict: o.verdict, maxSafeUsd: limit.toFixed(2), targetBps: o.targetMoveBps, S: o.safetyFactor.toFixed() };
   const checks = [
     h,
     check("verdict", f.verdict, recomputed.verdict),

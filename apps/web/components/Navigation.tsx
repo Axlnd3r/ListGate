@@ -7,6 +7,7 @@ import { Logo } from "./Logo";
 
 const links = [
   ["Board", "/#board"],
+  ["Simulator", "/simulate"],
   ["Markets", "/markets"],
   ["Verify", "/verify"],
   ["Measured", "/measured"],

@@ -19,6 +19,11 @@ export interface Verdict {
   targetMoveBps: number;
 }
 
+/** A limit in whole cents must never exceed the unrounded model boundary. */
+export function passingCents(limit: Decimal): Decimal {
+  return limit.toDecimalPlaces(2, D.ROUND_DOWN);
+}
+
 export function reward(stake: StakeModel, targetMoveBps: number): Decimal {
   if (stake.kind === "pm") return stake.vaultUsd.value;
   const u = new D(targetMoveBps).div(10_000);

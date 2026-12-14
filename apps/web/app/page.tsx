@@ -8,7 +8,7 @@ import { PoolBoard } from "@/components/PoolBoard";
 import { toAssets } from "@/lib/assets";
 import { getBoard, getUniverse, type Board } from "@/lib/board";
 import { boardConfigNote } from "@/lib/env";
-import { usd } from "@/lib/fmt";
+import { limitUsd, usd } from "@/lib/fmt";
 import { published } from "@/lib/records";
 
 export const dynamic = "force-dynamic";
@@ -127,7 +127,7 @@ async function PoolSections({ searchParams }: HomeProps) {
                 <span className="k">{cheapest.symbol} · $1,000 market</span>
                 verdict <span className={`vb ${cheapest.verdict1k}`}>{cheapest.verdict1k}</span>
                 <br />
-                safe up to <b>{usd(cheapest.maxSafeKeeper)}</b>
+                safe up to <b>{limitUsd(cheapest.maxSafeKeeper)}</b>
               </div>
             ) : null}
           </li>

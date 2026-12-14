@@ -1,15 +1,12 @@
-import type { ProfileKind } from "@tenmon/core";
 import { COINGECKO_ATTRIBUTION } from "@tenmon/data/coingecko";
 import { NotPumpSwapPoolError } from "@tenmon/data/pumpswap";
-import { PoolExplorer } from "@/components/PoolExplorer";
+import { RiskSimulator } from "@/components/RiskSimulator";
 import { CreateMarket } from "@/components/CreateMarket";
-import { PublishButton } from "@/components/PublishButton";
 import { RealTokenCard } from "@/components/RealTokenCard";
 import { SourcedNumber } from "@/components/SourcedNumber";
 import { deps, rpcProvider } from "@/lib/env";
 import { tok, usd } from "@/lib/fmt";
 import { BadParamsError, GateSourceError, buildGateReport, parseParams, type GateResult } from "@/lib/gate-service";
-import { toSnapshot } from "@/lib/snapshot";
 import { coinIsQuote } from "@/lib/coin";
 import { buildRealTokenReport } from "@/lib/realtoken-service";
 
@@ -40,12 +37,8 @@ export default async function PoolPage({
   if (sp.size) q.set("size", sp.size);
 
   let r: GateResult;
-  let profile: ProfileKind;
-  let size = 1000;
   try {
     const p = parseParams(q);
-    profile = p.profile;
-    if (p.stake.kind === "perps") size = Number(p.stake.positionLimitUsd) || 1000;
     r = await buildGateReport(p, deps());
   } catch (e) {
     if (e instanceof NotPumpSwapPoolError)
@@ -92,7 +85,7 @@ export default async function PoolPage({
 
       {real && <RealTokenCard r={real} compact />}
 
-      <PoolExplorer snap={toSnapshot(pool)} initialProfile={profile} initialSize={size} />
+      <RiskSimulator key={report.assumptionsHash} canonical={r.canonicalInput} />
 
       <section style={{ paddingTop: 16 }}>
         <div className="card">
@@ -104,8 +97,9 @@ export default async function PoolPage({
       <section>
         <div className="grid3">
           <div className="card">
-            <h3>Publish this verdict on-chain</h3>
-            <PublishButton query={q.toString()} />
+            <h3>Practice on a saved pool</h3>
+            <p>Replay Figure / SOL with the original inputs and test a change in liquidity.</p>
+            <a className="btn ghost" href="/simulate">Try the simulator →</a>
           </div>
           <div className="card">
             <h3>Pool at slot {pool.slot.toLocaleString("en-US")}</h3>
@@ -166,8 +160,7 @@ export default async function PoolPage({
             Quote USD price{cgPool ? ", pool name and cross-check" : ""}: CoinGecko on-chain API.
           </p>
           <p>
-            <b>Assumptions hash</b> (sha256 of the canonical inputs, keeper profile, $
-            {size.toLocaleString("en-US")}): <span className="mono" style={{ overflowWrap: "anywhere" }}>{report.assumptionsHash}</span> ·{" "}
+            <b>Original snapshot hash</b> ({report.input.profile.kind}, before simulation): <span className="mono" style={{ overflowWrap: "anywhere" }}>{report.assumptionsHash}</span> ·{" "}
             <a href={`/api/gate?${q.toString()}`}>JSON</a>
           </p>
         </div>

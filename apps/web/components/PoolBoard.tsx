@@ -1,6 +1,6 @@
 import { D } from "@tenmon/core";
 import type { BoardRow } from "@/lib/board";
-import { usd } from "@/lib/fmt";
+import { limitUsd, usd } from "@/lib/fmt";
 
 export function PoolBoard({ rows }: { rows: BoardRow[] }) {
   const maxCost = rows.reduce((m, r) => (r.cost10Keeper.gt(m) ? r.cost10Keeper : m), new D(10));
@@ -49,7 +49,7 @@ export function PoolBoard({ rows }: { rows: BoardRow[] }) {
                 </div>
               </td>
               <td className="r muted" data-label="Low case">{usd(r.cost10Spot)}</td>
-              <td className="r" data-label="Largest safe market">{usd(r.maxSafeKeeper)}</td>
+              <td className="r" data-label="Largest safe market">{limitUsd(r.maxSafeKeeper)}</td>
               <td data-label="$1k market">
                 <span className={`pill ${r.verdict1k}`}>{r.verdict1k}</span>
               </td>
