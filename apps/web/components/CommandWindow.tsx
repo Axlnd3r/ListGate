@@ -1,283 +1,208 @@
 "use client";
-// The home page's app window: a list (the live board and the newest pools, filtered as you type) and a
-// detail pane for the selected coin. Paste a mint or pool address to check any coin. ↑ ↓ move, ↵ opens,
-// "/" focuses. Without JavaScript the form still posts the address to the server.
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Asset } from "@/lib/assets";
-import { VERDICT_WORD } from "@/lib/assets";
+import { published } from "@/lib/records";
+import { CoinPreview } from "./CoinPreview";
 import { Glyph } from "./Glyph";
-import { LogoMark } from "./Logo";
 
 const ADDR = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
-type Item = { kind: "coin"; a: Asset; group: "board" | "new" } | { kind: "addr"; q: string };
-const GROUP = { board: "Board · cheapest to fake first", new: "Newest pools" } as const;
+type Item =
+  | { kind: "coin"; asset: Asset; group: string; href: string }
+  | { kind: "record"; record: (typeof published)[number]; group: string; href: string }
+  | { kind: "addr"; address: string; group: string; href: string };
 
-function age(iso: string | null, now: number | null): string {
-  if (!iso || now === null) return "—";
-  const s = Math.max(0, (now - Date.parse(iso)) / 1000);
-  if (!Number.isFinite(s)) return "—";
-  if (s < 3600) return `${Math.round(s / 60)} min`;
-  if (s < 86400) return `${Math.round(s / 3600)} h`;
-  return `${Math.round(s / 86400)} d`;
+function matches(query: string, filter: string, board: Asset[], newest: Asset[]): Item[] {
+  const text = query.trim();
+  if (ADDR.test(text)) return [{ kind: "addr", address: text, group: "Solana address", href: `/token/${text}` }];
+  const hit = (s: string) => s.toLowerCase().includes(text.toLowerCase());
+  if (filter === "records") {
+    return published.filter(r => hit(r.subject) || hit(r.label)).map(record => ({
+      kind: "record", record, group: "Published records · 11 Dec 2026", href: `/verify/${record.signature}`,
+    }));
+  }
+
+  const seen = new Set<string>();
+  const out: Item[] = [];
+  function add(list: Asset[], group: string) {
+    for (const asset of list) {
+      if (seen.has(asset.address) || !(hit(asset.symbol) || hit(asset.name))) continue;
+      seen.add(asset.address);
+      out.push({ kind: "coin", asset, group, href: `/pool/${asset.address}` });
+    }
+  }
+  if (filter !== "newest") add(board, "Board · lowest cost first");
+  if (filter !== "board") add(newest, "Newest pools");
+  return out;
 }
 
-export function CommandWindow({
-  board,
-  newest,
-  slot,
-  note,
-  bad,
-  action,
-}: {
+function Row({ item }: { item: Item }) {
+  if (item.kind === "addr") return <><Glyph name="arrow" /> Check this address</>;
+  if (item.kind === "record") return (
+    <>
+      <span className="aw-icon"><Glyph name={item.record.icon} /></span>
+      <span className="nm">{item.record.subject}</span>
+      <span className="rt2">{item.record.label} <Glyph name="arrow" size={15} /></span>
+    </>
+  );
+  const { asset } = item;
+  return (
+    <>
+      {asset.image ? <img src={asset.image} alt="" /> : <span className="ph">{asset.symbol.slice(0, 1)}</span>}
+      <span className="nm">{asset.symbol}</span>
+      <span className="rt2" title={`Computed estimates · RPC slot ${asset.slot} · correction assumed`}>
+        <span className="cost">{asset.cost10}</span>
+        <span className={`vb ${asset.verdict}`}>{asset.verdict}</span>
+      </span>
+    </>
+  );
+}
+
+function Preview({ item }: { item: Item }) {
+  if (item.kind === "coin") return <CoinPreview key={item.asset.address} asset={item.asset} />;
+  if (item.kind === "addr") return (
+    <div className="d-pad">
+      <h3 className="d-title">Check this address</h3>
+      <p className="d-addr mono">{item.address}</p>
+      <a className="mbtn sm" href={item.href}>Open report <kbd>↵</kbd></a>
+    </div>
+  );
+  const { record } = item;
+  return (
+    <div className="d-pad">
+      <div className="d-head">
+        <span className="aw-icon"><Glyph name={record.icon} size={24} /></span>
+        <div className="d-name"><b>{record.subject}</b><span>{record.label}</span></div>
+        <span className="d-date">11 Dec 2026</span>
+      </div>
+      <div className="d-eb">{record.metric}</div>
+      <div className="d-big">{record.value}</div>
+      <p className="d-text">{record.detail}</p>
+      <div className="d-source">Solana devnet memo · exact as recorded · {record.signature.slice(0, 8)}…</div>
+      <div className="d-actions">
+        <a className="mbtn sm" href={item.href}>Re-run record <kbd>↵</kbd></a>
+      </div>
+    </div>
+  );
+}
+
+export function CommandWindow({ board, newest, note, bad, action }: {
   board: Asset[];
   newest: Asset[];
-  slot: number;
   note: string | null;
   bad: boolean;
   action: (form: FormData) => Promise<void>;
 }) {
+  const live = board.length + newest.length > 0;
+  const [filter, setFilter] = useState(live ? "all" : "records");
   const [q, setQ] = useState("");
   const [sel, setSel] = useState(0);
-  const [now, setNow] = useState<number | null>(null);
-  const [copied, setCopied] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
+  const items = useMemo(() => matches(q, filter, board, newest), [q, filter, board, newest]);
+  const cur = items[sel];
 
-  const items = useMemo<Item[]>(() => {
-    const t = q.trim();
-    if (ADDR.test(t)) return [{ kind: "addr", q: t }];
-    const s = t.toLowerCase();
-    const hit = (a: Asset) => !s || a.symbol.toLowerCase().includes(s) || a.name.toLowerCase().includes(s);
-    const seen = new Set<string>();
-    const out: Item[] = [];
-    for (const a of board.filter(hit)) {
-      seen.add(a.address);
-      out.push({ kind: "coin", a, group: "board" });
-    }
-    for (const a of newest.filter(hit)) if (!seen.has(a.address)) out.push({ kind: "coin", a, group: "new" });
-    return out;
-  }, [q, board, newest]);
+  function search(text: string) {
+    setQ(text);
+    setSel(0);
+  }
 
-  useEffect(() => setSel(0), [q]);
-  useEffect(() => setNow(Date.now()), []);
-  // Keep the selected row visible by scrolling the list box only (scrollIntoView would also scroll the page).
+  // Keep keyboard navigation inside the list without scrolling the document.
   useEffect(() => {
     const box = list.current;
     const el = box?.querySelector<HTMLElement>(`[data-i="${sel}"]`);
     if (!box || !el) return;
-    if (el.offsetTop < box.scrollTop) box.scrollTop = el.offsetTop - 8;
-    else if (el.offsetTop + el.offsetHeight > box.scrollTop + box.clientHeight) box.scrollTop = el.offsetTop + el.offsetHeight - box.clientHeight + 8;
-  }, [sel]);
+    if (!sel) box.scrollTop = 0;
+    else if (el.offsetTop < box.scrollTop) box.scrollTop = el.offsetTop - 8;
+    else if (el.offsetTop + el.offsetHeight > box.scrollTop + box.clientHeight)
+      box.scrollTop = el.offsetTop + el.offsetHeight - box.clientHeight + 8;
+  }, [sel, items]);
+
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement | null;
-      if (e.key === "/" && t?.tagName !== "INPUT" && t?.tagName !== "TEXTAREA") {
-        e.preventDefault();
-        input.current?.focus();
-      }
-    };
-    // "Check a coin" links point at #check: arriving there puts the cursor in the search box.
-    const onHash = () => {
-      if (window.location.hash === "#check") input.current?.focus({ preventScroll: true });
-    };
-    onHash();
+    function onKey(e: KeyboardEvent) {
+      if (e.key !== "/" || e.altKey || e.ctrlKey || e.metaKey || e.target instanceof HTMLInputElement) return;
+      if ((e.target as Element)?.closest("textarea, select, [contenteditable]")) return;
+      e.preventDefault();
+      input.current?.focus({ preventScroll: true });
+      input.current?.scrollIntoView({ block: "start" });
+    }
+    // An anchor may have been requested while the pool data was still streaming.
+    const target = window.location.hash.slice(1);
+    if (["check", "gate", "proof", "board", "api"].includes(target)) {
+      document.getElementById(target)?.scrollIntoView({ block: "start" });
+      if (target === "check") input.current?.focus({ preventScroll: true });
+    }
     window.addEventListener("keydown", onKey);
-    window.addEventListener("hashchange", onHash);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      window.removeEventListener("hashchange", onHash);
-    };
+    return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const hrefOf = (it: Item) => (it.kind === "coin" ? `/pool/${it.a.address}` : `/token/${it.q}`);
-  const cur = items[sel];
-
-  function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
-    if (e.key === "ArrowDown") {
-      e.preventDefault();
-      setSel((i) => Math.min(items.length - 1, i + 1));
-    } else if (e.key === "ArrowUp") {
-      e.preventDefault();
-      setSel((i) => Math.max(0, i - 1));
-    } else if (e.key === "Escape") {
-      setQ("");
-    } else if (e.key === "Enter" && cur) {
-      e.preventDefault();
-      window.location.href = hrefOf(cur);
-    }
-    // No match: the form posts the text, and the server answers "not a Solana address".
-  }
-
-  async function copy(text: string) {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1200);
-    } catch {
-      /* clipboard blocked: nothing to do */
-    }
-  }
-
-  let lastGroup: string | null = null;
   return (
-    <div className="aw" id="check">
-      <form action={action} className="aw-bar" role="search">
-        <Glyph name="search" size={18} />
+    <div className="aw">
+      <form action={action} className="aw-bar" role="search" onSubmit={e => {
+        e.preventDefault();
+        if (cur) window.location.assign(cur.href);
+      }}>
+        <Glyph name="search" size={22} />
         <input
+          id="check"
           ref={input}
           name="q"
+          role="combobox"
+          aria-expanded="true"
+          aria-autocomplete="list"
           value={q}
-          onChange={(e) => setQ(e.target.value)}
-          onKeyDown={onKeyDown}
-          placeholder="Search a coin or paste an address"
+          onChange={e => search(e.target.value)}
+          onKeyDown={e => {
+            if (e.key === "Escape") search("");
+            if (!items.length || !["ArrowDown", "ArrowUp"].includes(e.key)) return;
+            e.preventDefault();
+            setSel(i => Math.max(0, Math.min(items.length - 1, i + (e.key === "ArrowDown" ? 1 : -1))));
+          }}
+          placeholder={filter === "records" ? "Find a record or paste an address" : "Search coin or address"}
           autoComplete="off"
+          enterKeyHint="go"
           spellCheck={false}
-          aria-label="Search a coin, or paste a token mint or PumpSwap pool address"
+          aria-label="Search or paste a token mint or PumpSwap pool address"
           aria-controls="aw-list"
           aria-activedescendant={cur ? `aw-${sel}` : undefined}
         />
-        <span className="kbd" title="Press / to search">/</span>
+        {q ? <button type="button" aria-label="Clear search" onClick={() => { search(""); input.current?.focus(); }}>×</button>
+          : <kbd className="kbd">/</kbd>}
+        {live && (
+          <select aria-label="Search in" value={filter} onChange={e => { setFilter(e.target.value); search(""); }}>
+            <option value="all">All pools</option>
+            {board.length > 0 && <option value="board">Board</option>}
+            {newest.length > 0 && <option value="newest">Newest</option>}
+            <option value="records">Published</option>
+          </select>
+        )}
       </form>
-      {bad ? <div className="aw-err">That is not a Solana address.</div> : null}
-      <div className="aw-body">
-        <div className="aw-list" id="aw-list" role="listbox" ref={list}>
-          {items.length === 0 ? (
-            <div className="aw-empty">
-              {board.length + newest.length === 0
-                ? `The board could not be loaded${note ? `: ${note.replace(/\.$/, "")}` : " (RPC or CoinGecko failed)"}. No numbers are shown. Paste an address above.`
-                : "No coin on the board matches. Paste a token mint or pool address to check any coin."}
-            </div>
-          ) : (
-            items.map((it, i) => {
-              const head = it.kind === "coin" && it.group !== lastGroup ? GROUP[it.group] : null;
-              if (it.kind === "coin") lastGroup = it.group;
-              return (
-                <div key={it.kind === "coin" ? `${it.group}-${it.a.address}` : it.q}>
-                  {head ? <div className="aw-group">{head}</div> : null}
-                  <a
-                    id={`aw-${i}`}
-                    data-i={i}
-                    role="option"
-                    aria-selected={i === sel}
-                    className={`aw-row${i === sel ? " on" : ""}`}
-                    href={hrefOf(it)}
-                    onMouseMove={() => i !== sel && setSel(i)}
-                  >
-                    {it.kind === "addr" ? (
-                      <>
-                        <span className="ph glyph">
-                          <Glyph name="arrow" size={14} />
-                        </span>
-                        <span className="nm">Check this address</span>
-                      </>
-                    ) : (
-                      <>
-                        {it.a.image ? <img src={it.a.image} alt="" /> : <span className="ph" />}
-                        <span className="nm">{it.a.symbol}</span>
-                        <span className="rt2">
-                          <span className="cost">{it.a.cost10}</span>
-                          <span className={`vb ${it.a.verdict}`}>{VERDICT_WORD[it.a.verdict]}</span>
-                        </span>
-                      </>
-                    )}
-                  </a>
+      {bad && !q && <div className="aw-err" role="alert">That is not a Solana address.</div>}
+      <div className={`aw-body ${cur?.kind ?? "empty"}`}>
+        <div className="aw-list" id="aw-list" role="listbox" aria-label="Search results" ref={list}>
+          {items.map((item, i) => (
+            <div key={item.href}>
+              {item.group !== items[i - 1]?.group && (
+                <div className="aw-group">
+                  {item.group}
+                  {item.kind === "coin" && <span>+10% cost · $1k verdict</span>}
                 </div>
-              );
-            })
-          )}
+              )}
+              <a id={`aw-${i}`} data-i={i} role="option" aria-selected={i === sel} className="aw-row"
+                tabIndex={-1} href={item.href} onMouseMove={() => { if (i !== sel) setSel(i); }}>
+                <Row item={item} />
+              </a>
+            </div>
+          ))}
         </div>
-
-        <div className="aw-detail" aria-live="polite">
-          {!cur ? (
-            <div className="aw-empty">Select a coin to see its numbers.</div>
-          ) : cur.kind === "addr" ? (
-            <div className="d-pad">
-              <div className="d-eb">Any Solana coin</div>
-              <h3 className="d-title">Check this address</h3>
-              <p className="d-text">
-                ListGate opens the token&apos;s pools, or the pool&apos;s report if this is a PumpSwap pool: every attack path, a
-                verdict for your size and a live chart.
-              </p>
-              <p className="d-addr mono">{cur.q}</p>
-              <div className="d-actions">
-                <a className="mbtn sm" href={hrefOf(cur)}>
-                  Open <kbd>↵</kbd>
-                </a>
-              </div>
-            </div>
-          ) : (
-            <div className="d-pad">
-              <div className="d-head">
-                {cur.a.image ? <img src={cur.a.image} alt="" /> : <span className="ph" />}
-                <div className="d-name">
-                  <b>{cur.a.symbol}</b>
-                  <span>{cur.a.name}</span>
-                </div>
-                <span className={`vb ${cur.a.verdict}`}>{VERDICT_WORD[cur.a.verdict]}</span>
-              </div>
-              <div className="d-eb">To fake a +10% move, bots correcting</div>
-              <div className="d-big">{cur.a.cost10}</div>
-              <div className="d-meter" aria-hidden>
-                <i style={{ width: `${Math.max(1.5, Math.min(100, (cur.a.ratio10 / 4) * 100))}%` }} />
-                <b />
-              </div>
-              <div className="d-cap">
-                <span>{cur.a.ratio10.toFixed(1)}× the $100 a $1,000 market pays</span>
-                <span>3× passes</span>
-              </div>
-              <dl className="d-kv">
-                <div>
-                  <dt>Low case, nobody corrects</dt>
-                  <dd>{cur.a.cost10Low}</dd>
-                </div>
-                <div>
-                  <dt>Largest safe market</dt>
-                  <dd>{cur.a.maxSafe}</dd>
-                </div>
-                <div>
-                  <dt>Quote depth (on-chain)</dt>
-                  <dd>{cur.a.depth}</dd>
-                </div>
-                <div>
-                  <dt>24 h volume (CoinGecko)</dt>
-                  <dd>{cur.a.volume}</dd>
-                </div>
-                <div>
-                  <dt>Pool age</dt>
-                  <dd>{age(cur.a.createdAt, now)}</dd>
-                </div>
-                <div>
-                  <dt>Pool</dt>
-                  <dd className="mono">
-                    {cur.a.address.slice(0, 4)}…{cur.a.address.slice(-4)}
-                  </dd>
-                </div>
-              </dl>
-              <div className="d-actions">
-                <a className="mbtn sm" href={hrefOf(cur)}>
-                  Open report <kbd>↵</kbd>
-                </a>
-                <button type="button" className="btn ghost" onClick={() => copy(cur.a.address)}>
-                  {copied ? "Copied" : "Copy pool address"}
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
+        {cur ? <div className="aw-detail" aria-live="polite"><Preview item={cur} /></div>
+          : <div className="aw-empty" role="status">No matches. Try another name or paste a Solana mint or pool address.</div>}
       </div>
       <div className="aw-foot">
-        <span className="l">
-          <LogoMark size={16} />
-          {slot ? <span>slot {slot.toLocaleString("en-US")}</span> : <span>no slot read</span>}
-          <span className="hide-xs">· $1,000 market · keeper median · Data provided by CoinGecko</span>
-        </span>
-        <span className="r">
-          <span className="hide-xs">Select</span>
-          <span className="kbd hide-xs">↑↓</span>
-          <span>Open</span>
-          <span className="kbd">↵</span>
-        </span>
+        <a href="https://www.coingecko.com/en/api">Data provided by CoinGecko</a>
+        {cur && <span>Select <kbd className="kbd">↑↓</kbd> Open <kbd className="kbd">↵</kbd></span>}
       </div>
+      {!live && <p className="aw-offline">Live pools unavailable. {note ?? "RPC or CoinGecko returned no usable data."}</p>}
     </div>
   );
 }

@@ -1,5 +1,4 @@
 import type { MarketsHome, MarketCard } from "@/lib/markets-home";
-import { VERDICT_WORD } from "@/lib/assets";
 import { MarketTrade } from "@/components/MarketTrade";
 import { CoinAvatar } from "./CoinAvatar";
 import { CoinStrikeChart } from "./CoinStrikeChart";
@@ -53,7 +52,7 @@ export function Discovery({ data }: { data: MarketsHome }) {
       const delta = c.change24hPct;
       return <a key={c.pool} className="mx-coin" href={open ? `/markets/${open.pda}` : `/pool/${c.pool}`}>
         <div className="mx-head"><CoinAvatar image={c.image} symbol={c.symbol}/>
-          <span className={`vb ${c.verdict}`}>{VERDICT_WORD[c.verdict]}</span></div>
+          <span className={`vb ${c.verdict}`}>{c.verdict}</span></div>
         <strong>{c.symbol}</strong><span>${c.priceUsd.toLocaleString("en-US", {maximumSignificantDigits: 5})}</span>
         <small>{delta === null ? "24h unavailable" : `${delta > 0 ? "▲ +" : delta < 0 ? "▼ −" : ""}${number(Math.abs(delta))}% · 24h`}</small>
         <span className="mx-coin-foot">{open ? "YES " + pct(open.yesPrice) : "Open a market"} ↗</span>

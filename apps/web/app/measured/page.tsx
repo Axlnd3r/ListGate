@@ -24,7 +24,7 @@ function Chart({ pools }: { pools: Report["pools"] }) {
     <text x="235" y="194" textAnchor="middle">Trades per 15 min</text>
     <text x="16" y="100" transform="rotate(-90 16 100)" textAnchor="middle">Median (s)</text>
     {points.map(p => <circle key={p.id} cx={55 + 395 * p.x / maxX} cy={158 - 138 * p.y / maxY} r="4" fill="currentColor">
-      <title>{p.id} · {fmt(p.x)} trades per 15 min · {fmt(p.y)} seconds</title>
+      <title>{`${p.id} · ${fmt(p.x)} trades per 15 min · ${fmt(p.y)} seconds`}</title>
     </circle>)}
   </svg><figcaption>Each point represents one pool with an observed return.</figcaption></figure>;
 }

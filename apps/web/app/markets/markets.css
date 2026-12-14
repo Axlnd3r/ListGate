@@ -1,12 +1,13 @@
 .mx-terminal {
   background: var(--void); color: #fff; font: 14px/1.5 var(--sans);
-  padding: 88px clamp(16px, 3vw, 40px) 40px; display: grid; gap: 32px;
+  width: min(1200px, 100% - 32px); margin-inline: auto; padding: 118px 0 40px; display: grid; gap: 32px;
   min-width: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
 }
 .mx-terminal > *, .mx-terminal section, .mx-detail > *, .mx-pair > *, .mx-feature > * { min-width: 0; }
 .mx-terminal h1, .mx-terminal h2, .mx-terminal h3, .mx-terminal dl, .mx-terminal dd { margin: 0; }
 .mx-terminal h1, .mx-terminal h2, .mx-terminal h3 { font-family: var(--sans); letter-spacing: .004em; font-weight: 500; text-wrap: balance; }
 .mx-terminal h1, .mx-feature h2 { font-size: 28px; line-height: 1.18; }
+.mx-head h1 { font-size: clamp(34px, 5vw, 52px); letter-spacing: -.04em; }
 .mx-terminal h2 { font-size: 20px; }
 .mx-terminal p { margin: 8px 0; }
 .mx-terminal small, .mx-note, .mx-kicker, .mx-links, .mx-meta, .mx-verdict, .mx-status, .mx-terminal dt, .mx-terminal summary, .mx-link {
@@ -96,21 +97,8 @@
   .mx-metrics > div { padding: 2px 4px; }
   .mx-metrics dd { font-size: 14px; }
   .mx-metrics dd small { display: block; }
-  .mx-terminal { padding-left: 12px; padding-right: 12px; }
 }
 
-
-/* The shared header sits outside the route layout. Scope its mobile spacing to Markets. */
-@media (max-width: 720px) {
-  @scope (body:has(.mx-terminal)) {
-    .top .logo { padding-inline: 12px; font-size: 20px; }
-    .top .navbox { padding-inline: 4px; }
-    .top .navbox a:not(.cbtn) { padding-inline: 8px; }
-    .top .cbtn { margin-left: 0; }
-    .top .cbtn .sq { display: none; }
-    .top .cbtn .tx { padding-inline: 12px; }
-  }
-}
 .mx-status[data-live="true"]::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--blue); margin-right: 6px; }
 
 .mx-context, .mx-card-symbol, .mx-prob, .mx-card-time, .mx-market-card dd, .mx-candles { font: 12px/1.4 var(--mono); }
@@ -163,7 +151,7 @@
   .mx-market-stats dd { font-size: 13px; }
 }
 @media (max-width: 720px) {
-  .mx-terminal { gap: 16px; padding-top: 70px; }
+  .mx-terminal { gap: 16px; padding-top: 92px; }
   .mx-market-grid { grid-template-columns: minmax(0,1fr); }
   .mx-market-head .mx-avatar { width: 28px; height: 28px; }
   .mx-market-head h1 { font-size: 20px; }

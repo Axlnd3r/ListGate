@@ -1,13 +1,15 @@
-import { D } from "@tenmon/core";
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { ApiInAction } from "@/components/ApiInAction";
 import { CommandWindow } from "@/components/CommandWindow";
 import { Glyph, type GlyphName } from "@/components/Glyph";
-import { GateLight, HeroArt } from "@/components/HeroArt";
-import { toAssets, VERDICT_WORD } from "@/lib/assets";
+import { HeroArt } from "@/components/HeroArt";
+import { PoolBoard } from "@/components/PoolBoard";
+import { toAssets } from "@/lib/assets";
 import { getBoard, getUniverse, type Board } from "@/lib/board";
 import { boardConfigNote } from "@/lib/env";
 import { usd } from "@/lib/fmt";
+import { published } from "@/lib/records";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +22,7 @@ async function go(form: FormData) {
 
 const PROOF: { icon: GlyphName; href: string; title: string; body: string }[] = [
   { icon: "rerun", href: "/verify", title: "Re-run any verdict", body: "Recompute a devnet memo from its stored input, then tamper with one number." },
-  { icon: "clock", href: "/measured", title: "Measured, not assumed", body: "14,586 CoinGecko trades on 51 pools: how fast a 5% push comes back." },
+  { icon: "clock", href: "/measured", title: "Measured price returns", body: "See how quickly pools recovered after a price move in the CoinGecko trade data." },
   { icon: "refuse", href: "/refusals", title: "When ListGate said no", body: "Refused markets, stopped buys, resolutions withheld on thin data." },
   { icon: "memo", href: "/cases/dec-8", title: "The 8 Dec case", body: "Two markets opened on pools that emptied, and the rules that changed." },
 ];
@@ -28,9 +30,33 @@ const PROOF: { icon: GlyphName; href: string; title: string; body: string }[] = 
 // The terminal shows the output of `pnpm verify` on the Figure verdict, run with no keys and no environment on
 // 14 Dec 2026 at 05:05 UTC. Long values are shortened with "…"; the explorer and evidence links, the version note
 // and 8 of the 14 check rows (all OK) are left out.
-const VERIFY_SIG = "2GR3hQm9nrmmM9BiKFD9S9AjKHWNzpyWZtPv1KxNmvEbZ6jsqqLWEf3e3JZ4y3agJnmJwyQ6Z6iSSDKvag8k1e3C";
+const VERIFY_SIG = published[0].signature;
 
-export default async function Home({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+type HomeProps = { searchParams: Promise<Record<string, string | undefined>> };
+
+export default function Home(props: HomeProps) {
+  return (
+    <main className="hero">
+      <section className="hero-intro">
+        <HeroArt />
+        <div className="eyeline"><Glyph name="solana" size={16} /> Solana listing gate</div>
+        <h1>Price the attack.<br />Size the market.</h1>
+        <p>
+          Estimate the cost of manipulating a Solana pool and see how large a market it can safely support.
+        </p>
+        <div className="hero-actions">
+          <a className="mbtn" href="#check">Check a coin <kbd>/</kbd></a>
+          <a className="dbtn" href="/judges">3-minute tour <Glyph name="arrow" size={16} /></a>
+        </div>
+      </section>
+      <Suspense fallback={<div id="check" className="aw aw-loading" role="status">Reading Solana pools…</div>}>
+        <PoolSections {...props} />
+      </Suspense>
+    </main>
+  );
+}
+
+async function PoolSections({ searchParams }: HomeProps) {
   const sp = await searchParams;
   const [board, universe] = await Promise.all([
     getBoard().catch((): Board | null => null),
@@ -38,56 +64,20 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
   ]);
   const newest = toAssets(universe);
   const boardAssets = toAssets(board);
-  const fails = newest.filter((a) => a.verdict === "FAIL").length;
   const rows = board?.rows ?? [];
   const configNote = boardConfigNote();
   const cheapest = rows[0];
-  const maxCost = rows.reduce((m, r) => (r.cost10Keeper.gt(m) ? r.cost10Keeper : m), new D(10));
-  const slot = universe?.slot ?? board?.slot ?? 0;
 
   return (
-    <main>
-      {/* ── hero: the statement, live numbers in the gate, and the app window ── */}
-      <section className="hero">
-        <HeroArt />
-        <div className="hero-grid">
-          <div className="hero-copy">
-            <span className="eb">
-              <span className="ping" /> Listing gate · Solana
-            </span>
-            <h1 className="h1">Before you list a coin, price the attack.</h1>
-            <p className="sub">
-              ListGate reads the pool on Solana mainnet at one slot, prices the cheapest way to fake what your oracle sees with
-              CoinGecko data, and gives the largest market that stays safe. Every verdict can be re-run.
-            </p>
-            <div className="ctaRow">
-              <a className="mbtn" href="#check">
-                Check a coin <kbd>/</kbd>
-              </a>
-              <a className="dbtn" href="/judges">
-                The 3-minute tour
-              </a>
-            </div>
-            <p className="for">For perps launchers, prediction markets, lending curators and traders.</p>
-          </div>
-          <div className="hero-side">
-            <GateLight />
-            <div className="stat">
-              <span>Mainnet slot</span>
-              <b>{slot ? slot.toLocaleString("en-US") : "—"}</b>
-            </div>
-            <div className="stat">
-              <span>Newest coins read</span>
-              <b>{newest.length || "—"}</b>
-            </div>
-            <div className="stat">
-              <span>Fail a $1k market</span>
-              <b className="blue">{newest.length ? fails : "—"}</b>
-            </div>
-          </div>
+    <>
+      <CommandWindow board={boardAssets} newest={newest} note={configNote} bad={Boolean(sp.bad)} action={go} />
+      {universe?.slot && newest.length ? (
+        <div className="meta pool-meta">
+          <span>Latest RPC slot {universe.slot.toLocaleString("en-US")}</span>
+          <span>{newest.length} newest pools</span>
+          <span>{newest.filter(a => a.verdict === "FAIL").length} fail a $1,000 market (computed estimate)</span>
         </div>
-        <CommandWindow board={boardAssets} newest={newest} slot={slot} note={configNote} bad={Boolean(sp.bad)} action={go} />
-      </section>
+      ) : null}
 
       {/* ── 01: how the gate decides ── */}
       <section className="sec" id="gate">
@@ -96,10 +86,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
             <span>
               <b>01</b> How the gate decides
             </span>
-            <span>one read · one number</span>
+            <span>Solana · PumpSwap</span>
           </div>
-          <h2 className="h2">Read the pool, price the attack, size the market.</h2>
-          <p>Each step below shows the live numbers of the cheapest coin on the board right now.</p>
+          <h2 className="h2">What makes a listing pass?</h2>
+          {cheapest && <p>Follow the lowest estimated cost on the board, using {cheapest.symbol} at this read.</p>}
         </div>
         <ol className="steps">
           <li>
@@ -108,7 +98,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
             <p>Pool, vaults, mints and fee config in a single read at one mainnet slot, so no number mixes two moments.</p>
             {cheapest ? (
               <div className="step-live">
-                <span className="k">{cheapest.symbol} · now</span>
+                <span className="k">{cheapest.symbol} · mainnet RPC</span>
                 slot <b>{cheapest.slot.toLocaleString("en-US")}</b>
                 <br />
                 quote depth <b>{usd(cheapest.quoteDepthUsd)}</b>
@@ -118,7 +108,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
           <li>
             <span className="keycap">2</span>
             <h3>Price the attack</h3>
-            <p>Atomic bundle, leader window, timed pushes and holding against arbitrage, against the oracle that reads this pool.</p>
+            <p>Compare four ways to move the price your oracle reads. The cheapest one sets the cost estimate.</p>
             {cheapest ? (
               <div className="step-live">
                 <span className="k">{cheapest.symbol} · keeper median</span>
@@ -131,11 +121,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
           <li>
             <span className="keycap on">3</span>
             <h3>Size the market</h3>
-            <p>Cost divided by what a position wins. Three times the prize or more passes; the largest safe market comes from the same math.</p>
+            <p>A market passes when the cheapest attack costs at least three times the potential payout for every move tested.</p>
             {cheapest ? (
               <div className="step-live">
                 <span className="k">{cheapest.symbol} · $1,000 market</span>
-                verdict <span className={`vb ${cheapest.verdict1k}`}>{VERDICT_WORD[cheapest.verdict1k]}</span>
+                verdict <span className={`vb ${cheapest.verdict1k}`}>{cheapest.verdict1k}</span>
                 <br />
                 safe up to <b>{usd(cheapest.maxSafeKeeper)}</b>
               </div>
@@ -148,9 +138,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
             Estimates with stated assumptions; the pool page shows the math.
           </p>
         ) : (
-          <div className="err" style={{ marginTop: 24 }}>
-            The board could not be loaded, so no live numbers are shown.{configNote ? ` ${configNote}` : ""}
-          </div>
+          <a className="example-link" href={`/verify/${VERIFY_SIG}`}>Re-run a published verdict <Glyph name="arrow" size={16} /></a>
         )}
       </section>
 
@@ -161,10 +149,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
             <span>
               <b>02</b> Proof
             </span>
-            <span>no key · no trust</span>
+            <span>Solana devnet</span>
           </div>
-          <h2 className="h2">Don&apos;t trust this page. Re-run it.</h2>
-          <p>Every verdict, market and resolution is a memo on Solana devnet with its exact input stored. Anyone can recompute it.</p>
+          <h2 className="h2">Re-run a published decision.</h2>
+          <p>Check the memo against its stored input, then change one number to see what breaks.</p>
         </div>
         <div className="proof">
           <nav className="plist" aria-label="Proof pages">
@@ -225,73 +213,21 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
             <span>
               <b>03</b> The board
             </span>
-            <span>{board ? `slot ${board.slot.toLocaleString("en-US")} · every 60 s` : "live"}</span>
+            <span>{board?.slot ? `Latest slot ${board.slot.toLocaleString("en-US")}` : "PumpSwap"}</span>
           </div>
           <h2 className="h2">Cheapest to fake, first.</h2>
-          <p>Two numbers per coin: bots correcting the price, and the low case where nobody does. The true cost sits between them.</p>
+          <p>Compare the estimated cost when bots correct the price with the low case when nobody does.</p>
         </div>
         {!board || rows.length === 0 ? (
-          <div className="err">The board could not be loaded ({configNote?.replace(/\.$/, "") ?? "RPC or CoinGecko failed"}). No numbers are shown.</div>
+          <div className="err">No live pools available. {configNote ?? "RPC or CoinGecko returned no usable data."}</div>
         ) : (
-          <div className="board">
-            <table>
-              <thead>
-                <tr>
-                  <th>Coin</th>
-                  <th className="r">Quote depth</th>
-                  <th className="r">24h volume</th>
-                  <th>To fake +10%</th>
-                  <th className="r">Low case</th>
-                  <th className="r">Largest safe market</th>
-                  <th>$1k market</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => (
-                  <tr key={r.address}>
-                    <td>
-                      <a className="tok" href={`/pool/${r.address}`}>
-                        {r.image ? <img src={r.image} alt="" /> : <span className="ph" />}
-                        <span>
-                          <b>{r.symbol}</b>
-                          <div className="xs muted mono">
-                            {r.address.slice(0, 4)}…{r.address.slice(-4)}
-                          </div>
-                        </span>
-                      </a>
-                    </td>
-                    <td className="r">{usd(r.quoteDepthUsd)}</td>
-                    <td className="r muted">{usd(r.volume24hUsd)}</td>
-                    <td>
-                      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                        <span className="big-cost" style={{ minWidth: 64 }}>{usd(r.cost10Keeper)}</span>
-                        <div className="bar" style={{ flex: 1 }}>
-                          <span
-                            style={{
-                              width: `${Math.max(3, Math.min(100, (Math.log10(Math.max(1, r.cost10Keeper.toNumber())) / Math.log10(Math.max(10, maxCost.toNumber()))) * 100))}%`,
-                              background: r.verdict1k === "PASS" ? "var(--dim2)" : "var(--blue)",
-                              opacity: r.verdict1k === "WARN" ? 0.55 : 1,
-                            }}
-                          />
-                        </div>
-                      </div>
-                    </td>
-                    <td className="r muted">{usd(r.cost10Spot)}</td>
-                    <td className="r">{usd(r.maxSafeKeeper)}</td>
-                    <td>
-                      <span className={`pill ${r.verdict1k}`}>{VERDICT_WORD[r.verdict1k]}</span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <PoolBoard rows={rows} />
         )}
         <p className="note">
           &ldquo;To fake +10%&rdquo; assumes bots correct the price within seconds, so the attacker must push again at each of the
           keeper&apos;s samples. &ldquo;Low case&rdquo; is the cost if nobody corrects it (also the cost against a spot oracle).
-          Pool lists and volume: <a href="https://www.coingecko.com/en/api">Data provided by CoinGecko</a>. Reserves and fees:
-          mainnet RPC at the slot shown; pools under $1,000 of on-chain quote depth are left out ({board?.belowFloor ?? 0} this minute).
+          Pool lists and volume · <a href="https://www.coingecko.com/en/api">Data provided by CoinGecko</a>. Reserves and fees come from mainnet RPC at each pool’s slot. The board excludes pools below $1,000 of on-chain quote depth.
+          {board?.slot ? ` Excluded in this read: ${board.belowFloor}.` : ""}
         </p>
       </section>
 
@@ -302,10 +238,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
             <span>
               <b>04</b> API
             </span>
-            <span>live calls below</span>
+            <span>Developer tools</span>
           </div>
           <h2 className="h2">One call before you open a market.</h2>
-          <p>Every number comes back with its source, slot and exactness. The panel below calls the live API for real coins.</p>
+          <p>Inspect the source, slot and exactness behind a gate decision.</p>
           <div className="eps">
             <code><b>GET</b>/api/gate</code>
             <code><b>GET</b>/api/realtoken</code>
@@ -317,9 +253,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
         {rows.length > 0 ? (
           <ApiInAction coins={rows.slice(0, 4).map((r) => ({ address: r.address, symbol: r.symbol, image: r.image }))} />
         ) : (
-          <div className="err">The live panel needs the board, which could not be loaded. No numbers are shown.</div>
+          <a className="dbtn" href="https://github.com/Axlnd3r/ListGate#what-it-does">Read the API guide <Glyph name="external" size={16} /></a>
         )}
       </section>
-    </main>
+    </>
   );
 }

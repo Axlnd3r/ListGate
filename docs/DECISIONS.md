@@ -274,3 +274,11 @@ Newest last. Each entry: what was decided, why, and what it replaced. Claude kee
     - numbered chapters: 01 three steps with live numbers, 02 proof (proof pages next to a real `pnpm verify` run, shortened and labelled), 03 board, 04 API.
     - The "who" grid, the bracket CTA and the live-prices card are gone.
   - **Fix found on the way:** `backdrop-filter` must come after `-webkit-backdrop-filter`, or the CSS minifier keeps only the prefixed one, which Chrome ignores.
+
+### ListGate UI review (14 Dec 2026)
+
+The [Refero Raycast reference](https://styles.refero.design/style/3b6a17f0-3bdf-418c-a95e-0b89e5a8b2f8) informed the glass navigation, inset edges, Inter and Geist Mono. ListGate uses blue as its only interface accent. The layered gate mark and the matching SVG illustration distinguish it from [TenMon](https://tenmon-pink.vercel.app/). The mark is a proposal for owner review before deployment.
+
+The home page opens with a two-column introduction and a keyboard-searchable list. The board and newest pools share a search field. Published records stay separate, with their date and signature, and remain accessible when the live feed is unavailable. The four signatures are the records documented in the README for 11 Dec. All four passed a fresh `pnpm verify` run on 14 Dec. The AU79 settlement preview also discloses the limited candle coverage.
+
+Local production screenshots from 14 Dec 2026 show the published records view without a CoinGecko key. See [desktop](img/listgate-desktop.png), [mobile](img/listgate-mobile.png) and the [judges' tour](img/listgate-tour.png).

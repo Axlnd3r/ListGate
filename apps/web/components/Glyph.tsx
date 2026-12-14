@@ -3,7 +3,7 @@
 // loop, a stopwatch, a refusal) instead of a stock icon.
 const P = { fill: "none", stroke: "currentColor", strokeWidth: 1.5, strokeLinecap: "round", strokeLinejoin: "round" } as const;
 
-export type GlyphName = "paths" | "oracle" | "memo" | "rerun" | "clock" | "refuse" | "search" | "arrow";
+export type GlyphName = "paths" | "oracle" | "memo" | "rerun" | "clock" | "refuse" | "search" | "arrow" | "external" | "solana";
 
 export function Glyph({ name, size = 20 }: { name: GlyphName; size?: number }) {
   return (
@@ -54,6 +54,8 @@ export function Glyph({ name, size = 20 }: { name: GlyphName; size?: number }) {
           <path d="M15 15l5 5" />
         </g>
       )}
+      {name === "external" && <path {...P} d="M5 19 18 6M6 6h12v12" />}
+      {name === "solana" && <path fill="currentColor" d="M5 3h17l-4 4H1zM1 10h17l4 4H5zM5 17h17l-4 4H1z" />}
       {name === "arrow" && (
         <g {...P}>
           <path d="M5 12h13M13 7l5 5-5 5" />
