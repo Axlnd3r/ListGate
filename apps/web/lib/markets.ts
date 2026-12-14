@@ -9,6 +9,7 @@
 //    the list is rebuilt from chain, not from a private database.
 // Mainnet is never written. All amounts here are devnet test units.
 import "server-only";
+import { DEFAULT_DEVNET_RPC } from "@tenmon/verify/net";
 import { after } from "next/server";
 import { AnchorProvider, BN } from "@anchor-lang/core";
 import { PROTOCOL_DAO, PmAmmClient } from "@pm-amm/sdk";
@@ -50,8 +51,9 @@ export function devnetConnection(): Connection {
 }
 
 function devnet(): Connection {
-  const url = process.env.DEVNET_RPC_URL;
-  if (!url || !/devnet/.test(url)) throw new Error("DEVNET_RPC_URL must point to devnet.");
+  // Empty: Solana's public devnet RPC (reads work; writes still need PUBLISHER_SECRET_KEY). A set URL must be devnet.
+  const url = process.env.DEVNET_RPC_URL || DEFAULT_DEVNET_RPC;
+  if (!/devnet/.test(url)) throw new Error("DEVNET_RPC_URL must point to devnet.");
   return new Connection(url, "confirmed");
 }
 
@@ -70,11 +72,17 @@ function keypairWallet(kp: ReturnType<typeof publisher>) {
   };
 }
 
+/** Without PUBLISHER_SECRET_KEY: reads work (registry, prices, balances); any signature fails with the publisher's message. */
+function readOnlyWallet() {
+  const refuse = async (): Promise<never> => { publisher(); throw new Error("Publishing is not configured."); };
+  return { publicKey: new PublicKey(LISTGATE_PUBLISHER), signTransaction: refuse, signAllTransactions: refuse };
+}
+
 let client: PmAmmClient | null = null;
 export function pm(): PmAmmClient {
   if (client) return client;
   const conn = devnet();
-  const provider = new AnchorProvider(conn, keypairWallet(publisher()), { commitment: "confirmed" });
+  const provider = new AnchorProvider(conn, publisherAddress() ? keypairWallet(publisher()) : readOnlyWallet(), { commitment: "confirmed" });
   client = new PmAmmClient({ connection: conn, programId: PM_AMM_PROGRAM_ID, collateralMint: TUSD_MINT, provider, commitment: "confirmed" });
   return client;
 }

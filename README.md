@@ -92,7 +92,7 @@ Every number carries its source (`rpc`, `coingecko`, `computed`, `assumed`, `man
 3. **Resolved by a median, with evidence.** 45 s after the end, ListGate takes the coin's price at 30 times, 15 s apart, from the last completed CoinGecko 15-second candle at each time. It resolves YES if the median is above the strike, and writes a memo with the hash of the 30 samples. **If the data is too thin, it does not resolve** (from 11 Dec): when at most 3 distinct candles, or a candle 5+ minutes older than its sample, stood behind the samples (fewer than the 16 the median needs), the pool had (almost) stopped trading and one print would pick the winner. ListGate then writes a refusal memo (`tenmon:noresolve:v1`, with the candle counts and the samples hash, re-runnable) and leaves the market unresolved: pm-AMM has no void outcome for a plain market. The thresholds are policy, not measurements.
 4. **Re-checked while open.** About once a minute, ListGate prices the same move again on the pool as it is now. If faking would now pay, it writes a flag memo (`tenmon:flag:v2`) and stops new buys. Sells and claims stay open.
 
-Real case, 8 Dec 2026: the keeper opened markets about 50 s after two pools were created (Btqshld, and a copy-ticker AINEX next to a $74k pool of the same name). Both pools were drained within 90 minutes, and the cost of the same push fell from $1,677.47 at open to under a cent. That is why the hour-old, busy-pool and one-pool-per-ticker rules exist.
+Real case, 8 Dec 2026: the keeper opened markets 51 and 52 s after two pools were created (Btqshld, and a copy-ticker AINEX next to a $74k pool of the same name; creation times from CoinGecko, opening times from the memos). Both pools were drained within 90 minutes, and the cost of the same push fell from $1,677.47 (Btqshld) and $1,035.72 (AINEX) at open to under a cent at the re-check. That is why the hour-old, busy-pool and one-pool-per-ticker rules exist. Follow the signed memos for each market in the [8 December case timeline](https://listgate.vercel.app/cases/dec-8).
 
 Trust, stated plainly:
 - pm-AMM has no oracle. The market's authority resolves it, and here that authority is ListGate, using CoinGecko candles.
@@ -136,7 +136,8 @@ ListGate uses CoinGecko's on-chain API (Analyst plan, `x-cg-pro-api-key` header)
 | `/onchain/pools/megafilter` | The board's candidate pools (PumpSwap, $3k–$300k liquidity, by volume and by trade count) and the newest PumpSwap coins (by creation time) |
 | `/onchain/networks/solana/pools/{address}` | Per-pool cross-check of price and liquidity, and recent trade counts (busy or quiet pool) |
 | `/onchain/simple/networks/solana/token_price/{mints}` | USD price of the quote token, to turn reserves into dollars |
-| `/onchain/networks/solana/pools/{address}/ohlcv/{timeframe}` | Live charts, and the 15-second candles behind each market resolution |
+| `/onchain/networks/solana/pools/{address}/ohlcv/{timeframe}` | Live charts, the 15-second candles behind each market resolution, and whether they are too thin to resolve on |
+| `/onchain/networks/solana/pools/{address}/trades` | `/measured`: how fast a 5% push comes back on busy and quiet pools, locked on devnet before it is shown ([`measure-core.ts`](apps/web/lib/measure-core.ts)) |
 
 **Two sources, cross-checked.** CoinGecko gives the list of pools and their USD liquidity. ListGate reads the exact reserves from the chain at one slot. A pool whose on-chain quote depth is under $1,000 is left out of the board, and the board shows how many were left out. On each pool page, CoinGecko's price and the on-chain price are shown side by side, with their deviation.
 
@@ -197,7 +198,20 @@ Two numbers in the model are assumptions today, and the app labels them `assumed
 - arbitrage closes a pushed price within one slot (`DEFAULT_ARB_CLOSE_SEC`, [`scenarios.ts`](packages/core/src/scenarios.ts));
 - a pool with at least 60 trades in 15 minutes counts as busy (`ACTIVE_TRADES_15M`, [`markets.ts`](apps/web/lib/markets.ts)).
 
-Open `/measured` on the running app to see the latest dataset committed by the devnet publisher. ListGate verifies the stored trades against the memo and recomputes return times for busy and quiet pools. The page estimates activity by scaling trades over their first-to-last span to 15 minutes, while the gate reads CoinGecko’s `transactions.m15` count at evaluation time. The page displays results only after verification. Execution prices and second-resolution timestamps limit what this observation can establish about arbitrage within a slot.
+**First locked run, 11 Dec 2026** (memo [`5NhDd84B…`](https://explorer.solana.com/tx/5NhDd84BG9Nmg5utAmAQHno1RCwxmptGw1qPsb1xSgpJtoUfjmqErbL81PeNgsKxoMtdaFEVD8ED5a92fM1cmZRE?cluster=devnet); re-run with `pnpm verify 5NhDd84BG9Nmg5utAmAQHno1RCwxmptGw1qPsb1xSgpJtoUfjmqErbL81PeNgsKxoMtdaFEVD8ED5a92fM1cmZRE` or at [/verify](https://listgate.vercel.app/verify/5NhDd84BG9Nmg5utAmAQHno1RCwxmptGw1qPsb1xSgpJtoUfjmqErbL81PeNgsKxoMtdaFEVD8ED5a92fM1cmZRE)): 51 PumpSwap pools (the board plus the newest pools with at least $3k liquidity), 14,586 CoinGecko trades between 05:53 and 08:13 UTC. A push is a move of 5% or more between consecutive trades; it returned when a later trade retraced at least half of it.
+
+| Pools (activity from the trade window) | Pools | Pushes | Back within 7 s | Within 15 s | Not back in the window | Median |
+|---|---:|---:|---:|---:|---:|---:|
+| 60+ trades per 15 min | 49 | 100 (2 too late to tell) | 79.6% | 85.7% | 3.1% | 0 s |
+| below 60 | 2 | 1 | n/a | n/a | n/a | n/a |
+
+What this does and does not show:
+- **Busy pools usually correct a push within one keeper interval** (7 s): 4 in 5 pushes. That supports pricing busy pools with correction, but 1 in 5 took longer, so the headline can overstate the cost; the app always shows the low case (nobody corrects) next to it.
+- **The 60-trade threshold is not tested**: only 2 quiet pools and 1 push fell below it. `ACTIVE_TRADES_15M` stays `assumed`.
+- **One slot (0.4 s) cannot be tested** with second-level timestamps; a median of 0 s means "within the same second" at best. `DEFAULT_ARB_CLOSE_SEC` stays `assumed`.
+- Activity on /measured is estimated from each pool's trade window (trades ÷ span × 15 min); the gate itself reads CoinGecko's `transactions.m15` when it prices a market. Execution prices are not mid prices; the trade feed holds up to 300 trades per pool; only pools still listed were sampled; a return does not prove who corrected it.
+
+[/measured](https://listgate.vercel.app/measured) recomputes every number from the stored dataset after checking it against the memo. No gate threshold was changed because of this run.
 
 ## Setup
 
@@ -210,7 +224,7 @@ pnpm typecheck && pnpm test
 
 The tests need no keys. On 11 Dec 2026 they ran 174 passed and 3 skipped: core 116, verify 14, data 18 (1 skipped), web 26 (2 skipped). The skipped ones are live tests. They include hand-computed vectors, property tests, and fixtures recorded from mainnet.
 
-To run the app, copy [`.env.example`](.env.example) to `apps/web/.env.local` and fill in at least `COINGECKO_API_KEY`, `COINGECKO_BASE_URL` and `MAINNET_RPC_URL`. Never commit it. Each variable is explained in the file. Then:
+To run the app, copy [`.env.example`](.env.example) to `apps/web/.env.local` and fill in at least `COINGECKO_API_KEY` (and `MAINNET_RPC_URL`, or the public RPC is used). Never commit it. Each variable is explained in the file. Then:
 
 ```bash
 cd apps/web
@@ -218,6 +232,24 @@ pnpm build && pnpm start
 ```
 
 Publishing and ListGate Markets also need `DEVNET_RPC_URL` and `PUBLISHER_SECRET_KEY` (a devnet keypair). `TENMON_LIVE=1 pnpm --filter @tenmon/data test` runs a live read of a real pool. Deploying: [`docs/DEPLOY.md`](docs/DEPLOY.md).
+
+### Which key runs what
+
+A missing key never crashes a page: the page says which variable is missing, and shows no numbers. The Demo column follows CoinGecko's plan docs ([Demo endpoints](https://docs.coingecko.com/demo/reference/endpoint-overview), [megafilter](https://docs.coingecko.com/reference/pools-megafilter), [pool OHLCV](https://docs.coingecko.com/demo/reference/pool-ohlcv-contract-address)); ListGate was only run with an Analyst key.
+
+| Feature | No key | CoinGecko Demo key | CoinGecko Analyst key |
+|---|---|---|---|
+| Tests, `pnpm verify <sig>`, `/verify` | yes | yes | yes |
+| `/measured`, `/refusals`, `/cases/dec-8` memos (read from devnet and the evidence repo) | yes | yes | yes |
+| `/cases/dec-8` minute charts | no | yes | yes |
+| Pool page and `/api/gate` (verdict, what flips) | no | yes | yes |
+| Real-token check (`/token/<mint>`, `/api/realtoken`) | no | yes (30 tokens per call) | yes |
+| Live chart: 1 m, 5 m, 1 h candles | no | yes | yes |
+| Live chart: 15 s candles | no | no (Demo has no `second` timeframe) | yes |
+| Home board (megafilter) | no | no (Analyst plan and up) | yes |
+| Market resolution (15 s candles), keeper, new `/measured` run (megafilter) | no | no | yes |
+
+Mainnet reads use `MAINNET_RPC_URL`, or Solana's public RPC (rate-limited) when it is empty. Publishing, markets and new records also need `DEVNET_RPC_URL` and `PUBLISHER_SECRET_KEY`; storing evidence needs `EVIDENCE_GITHUB_TOKEN`.
 
 ## Built during the hackathon
 

@@ -8,6 +8,7 @@ import { CitrineButton, Pix } from "@/components/Pix";
 import { StatAccordion } from "@/components/StatAccordion";
 import { toAssets, VERDICT_WORD } from "@/lib/assets";
 import { getBoard, getUniverse, type Board } from "@/lib/board";
+import { boardConfigNote } from "@/lib/env";
 import { usd } from "@/lib/fmt";
 
 export const dynamic = "force-dynamic";
@@ -48,6 +49,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
   const assets = toAssets(universe);
   const fails = assets.filter((a) => a.verdict === "FAIL").length;
   const rows = board?.rows ?? [];
+  const configNote = boardConfigNote();
   const cheapest = rows[0];
   const maxCost = rows.reduce((m, r) => (r.cost10Keeper.gt(m) ? r.cost10Keeper : m), new D(10));
   // Gauge example: the cheapest active pool, +10% move on a $1,000 market.
@@ -129,7 +131,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
                 />
               </div>
             ) : (
-              <div className="err" style={{ marginTop: 40 }}>The board could not be loaded. No numbers are shown.</div>
+              <div className="err" style={{ marginTop: 40 }}>The board could not be loaded. No numbers are shown.{configNote ? ` ${configNote}` : ""}</div>
             )}
             <a className="corner" href="#board" aria-label="Open the board">
               <Pix />
@@ -240,7 +242,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
           </p>
         </div>
         {!board || rows.length === 0 ? (
-          <div className="err" style={{ margin: 24 }}>The board could not be loaded (RPC or CoinGecko failed). No numbers are shown.</div>
+          <div className="err" style={{ margin: 24 }}>The board could not be loaded ({configNote ?? "RPC or CoinGecko failed"}). No numbers are shown.</div>
         ) : (
           <div className="board">
             <table>

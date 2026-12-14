@@ -6,6 +6,7 @@ import {
   parseMemo,
   sha256Hex,
   verifyGateRecord,
+  verifyMeasure,
   verifyResolution,
   verifyVerdict,
   type Check,
@@ -135,6 +136,9 @@ export function checkRecord(r: RecordInput): Report {
       v.checks.push({ name: "samples follow from the stored CoinGecko candles", memo: "yes", recomputed: v.samplesFromCandles ? "yes" : "no", ok: v.samplesFromCandles });
     }
     result = v;
+  } else if (ref.kind === "measure") {
+    result = verifyMeasure({ memoText: r.memoText, canonical: e.canonical });
+    notes.push("The dataset holds the CoinGecko trades exactly as read. /measured recomputes every return time from it; this check pins the memo's pool count, trade count and window.");
   } else {
     return { status: "UNSUPPORTED", kind: ref.kind, headline: `Re-running "${ref.kind}" records is not built yet.`, lines, notes, warnings };
   }

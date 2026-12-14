@@ -155,7 +155,7 @@ export default async function PoolPage({
             position at which every move (5, 10, 25%) still costs ≥ 3× its prize.
           </p>
           <p>
-            <b>Labels.</b> Arbitrage closes a gap in one slot (0.4 s, <i>assumed</i>), bundle tip $0 (<i>assumed</i>, lower bound).
+            <b>Labels.</b> Arbitrage closes a gap in one slot (0.4 s, <i>assumed</i>; measured 11 Dec on 49 busy pools from CoinGecko trades: 80% of 5%+ pushes came back within 7 s, 20% took longer, and a gap under one second cannot be resolved from second-level timestamps, see <a href="/measured">/measured</a>), bundle tip $0 (<i>assumed</i>, lower bound).
             Keeper values come from percolator-oracle-keeper @3537cf0 (180 s window, 7 s cycle; deployed env <i>not verified</i>);
             its circuit breaker is not modelled, so the cost shown is a lower bound. Overall exactness of this report:{" "}
             <span className={`chip ${report.exactness}`}>{report.exactness}</span>.

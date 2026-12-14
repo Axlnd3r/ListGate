@@ -204,4 +204,23 @@ describe("poolTrades", () => {
       fetch: async () => ok({ data: [{ attributes: { ...block, kind: "buy" } }] }) });
     await expect(cg.poolTrades("P")).rejects.toBeInstanceOf(CoinGeckoError);
   });
+
+  it("fails every call without a key, and never fetches", async () => {
+    const f = vi.spyOn(globalThis, "fetch");
+    const cg = createCoinGeckoClient({ apiKey: "", baseUrl: "https://x" });
+    await expect(cg.tokenPools("m")).rejects.toThrow("CoinGecko API key not set (COINGECKO_API_KEY).");
+    expect(f).not.toHaveBeenCalled();
+    f.mockRestore();
+  });
+
+  it("sends the Demo header on the Demo plan and names the plan on a refused endpoint", async () => {
+    const f = vi.fn(async (_u: string, init?: RequestInit) => {
+      expect((init?.headers as Record<string, string>)["x-cg-demo-api-key"]).toBe(KEY);
+      expect((init?.headers as Record<string, string>)["x-cg-pro-api-key"]).toBeUndefined();
+      return new Response("{}", { status: 401 });
+    });
+    const cg = createCoinGeckoClient({ apiKey: KEY, baseUrl: "https://api.coingecko.com/api/v3", plan: "demo", fetch: f as unknown as typeof fetch });
+    await expect(cg.megafilter({})).rejects.toThrow(/paid plan such as Analyst/);
+    expect(f).toHaveBeenCalledOnce();
+  });
 });
