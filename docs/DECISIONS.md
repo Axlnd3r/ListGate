@@ -262,3 +262,23 @@ Newest last. Each entry: what was decided, why, and what it replaced. Claude kee
 - **A missing key degrades per feature, never crashes** (sprint M4 task 3). An empty `COINGECKO_API_KEY` makes every CoinGecko call fail with "key not set", and pages show that instead of numbers. A Demo key works through `COINGECKO_BASE_URL=https://api.coingecko.com/api/v3` (the client then sends `x-cg-demo-api-key`). Per CoinGecko's plan docs, Demo covers the pool, token, search and minute/hour OHLCV endpoints, but not megafilter (the board, the keeper, new measurement runs) or 15-second candles (resolution). The README table "Which key runs what" says so, and states that only the Analyst key was run. An empty `MAINNET_RPC_URL` uses Solana's public RPC, labelled rate-limited; an empty `DEVNET_RPC_URL` uses the public devnet RPC for reads. Without `PUBLISHER_SECRET_KEY`, markets are read through a read-only wallet, and any signature still refuses. This is not the failover rejected on 11 Dec: a set endpoint that fails still fails.
 - **Dates: TenMon is "4–8 Dec"** (first commit 4 Dec 09:34 WIB in `Axlnd3r/TenMon`). `/judges` and the submission draft said 3–8 Dec; both now match the README.
 - **Found, not changed (user to decide):** production has 0 open markets since 11 Dec. The GitHub keeper cron (`*/10`) ran only 4 times between 11 and 13 Dec, because GitHub throttles scheduled runs. Likely main cause, not confirmed: production was set up on 11 Dec with `KEEPER_AUTO_OPEN=0` (it resolves and re-checks, but never opens).
+- **UI identity pass: "midnight command center", blue only** (user, 14 Dec: the refero style page, blue instead of the reference's coral, a layout unlike TenMon, "jangan tampak AI slop"). We copy the reference's system (tokens, Inter + Geist Mono, key-edge cards, a glass nav, neutral light buttons, one atmospheric hero), not its brand: no name, logo or copy from it.
+  - **Accent:** blue `#63a1ff` everywhere. FAIL is a solid blue badge, WARN an outlined blue badge, PASS gray. Candles are blue (up) and gray (down).
+  - **Home:** a command window (search the board and the newest pools, or paste an address) replaces TenMon's globe, ticker, sphere and accordion. The hero light is a gate (two beams and a lintel).
+  - **Motion:** only for interaction. The blur-in reveals, glare sweep, marquee and auto-advancing accordion are removed.
+  - **Logo:** a keycap holding a straight gate with two list rows (not the curved torii).
+  - **Second pass, same day** (user: the structure still looked like TenMon). Claude retracts "a layout unlike TenMon" for the first pass: it kept TenMon's headline, copy and section order (centered hero, two cards, three cards, tabbed API panel, board, who, CTA) and only changed colours. The home page now has:
+    - its own headline ("Before you list a coin, price the attack.");
+    - a left-aligned hero, with the gate of light on the right framing three live numbers;
+    - a two-pane app window (list and the selected coin's numbers);
+    - numbered chapters: 01 three steps with live numbers, 02 proof (proof pages next to a real `pnpm verify` run, shortened and labelled), 03 board, 04 API.
+    - The "who" grid, the bracket CTA and the live-prices card are gone.
+  - **Fix found on the way:** `backdrop-filter` must come after `-webkit-backdrop-filter`, or the CSS minifier keeps only the prefixed one, which Chrome ignores.
+
+### ListGate UI review (14 Dec 2026)
+
+The [Refero Raycast reference](https://styles.refero.design/style/3b6a17f0-3bdf-418c-a95e-0b89e5a8b2f8) informed the glass navigation, inset edges, Inter and Geist Mono. ListGate uses blue as its only interface accent. The layered gate mark and the matching SVG illustration distinguish it from [TenMon](https://tenmon-pink.vercel.app/). The mark is a proposal for owner review before deployment.
+
+The home page opens with a two-column introduction and a keyboard-searchable list. The board and newest pools share a search field. Published records stay separate, with their date and signature, and remain accessible when the live feed is unavailable. The four signatures are the records documented in the README for 11 Dec. All four passed a fresh `pnpm verify` run on 14 Dec. The AU79 settlement preview also discloses the limited candle coverage.
+
+Local production screenshots from 14 Dec 2026 show the published records view without a CoinGecko key. See [desktop](img/listgate-desktop.png), [mobile](img/listgate-mobile.png) and the [judges' tour](img/listgate-tour.png).

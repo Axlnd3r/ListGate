@@ -1,9 +1,15 @@
-.measurement { width: min(100%, 74rem); min-width: 0; margin-inline: auto; box-sizing: border-box; overflow-wrap: anywhere; }
+.measurement { width: min(100% - 32px, 74rem); min-width: 0; margin-inline: auto; box-sizing: border-box; overflow-wrap: anywhere; }
 .measurement h2 { margin-top: 2rem; }
 .measurement p { margin-block: 1rem; max-width: 75ch; }
-.measure-table { max-width: 100%; overflow-x: auto; }
+.measure-table { max-width: 100%; overflow-x: auto; padding: 10px; background: var(--ink); box-shadow: var(--key); border-radius: 16px; }
 .measurement table { border-collapse: collapse; white-space: nowrap; }
-.measurement th, .measurement td { padding: .55rem; text-align: left; border-bottom: 1px solid currentColor; }
+.measurement th, .measurement td { padding: .55rem; text-align: left; border-bottom: 1px solid var(--hair); }
 .measurement figure { margin: 1.5rem 0; max-width: 40rem; }
 .measurement svg { width: 100%; height: auto; }
 .measurement svg text { fill: currentColor; font-size: 12px; }
+.measurement p, .measurement figcaption { color: var(--fg2); }
+.measurement a { text-decoration: underline; text-underline-offset: 3px; }
+.measurement figure { padding: 18px; background: var(--ink); border-radius: 16px; box-shadow: var(--key); }
+.measurement figcaption { font-size: 13px; }
+.measurement svg circle { color: var(--blue); }
+.measurement svg path, .measurement svg text { color: var(--dim); }

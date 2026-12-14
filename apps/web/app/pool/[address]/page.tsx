@@ -167,7 +167,7 @@ export default async function PoolPage({
           </p>
           <p>
             <b>Assumptions hash</b> (sha256 of the canonical inputs, keeper profile, $
-            {size.toLocaleString("en-US")}): <span className="mono">{report.assumptionsHash}</span> ·{" "}
+            {size.toLocaleString("en-US")}): <span className="mono" style={{ overflowWrap: "anywhere" }}>{report.assumptionsHash}</span> ·{" "}
             <a href={`/api/gate?${q.toString()}`}>JSON</a>
           </p>
         </div>

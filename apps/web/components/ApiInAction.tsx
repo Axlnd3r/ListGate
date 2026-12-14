@@ -21,7 +21,8 @@ const TABS: [Tab, string][] = [
   ["PATHS", "Attack paths"],
   ["RECORD", "Record data"],
 ];
-const BADGE = ["#6c7cff", "#3fd18b", "#8b6cff", "#3d8a3a", "#c98a3a", "#c0504d"];
+// One blue ramp for the attack paths (deep to light), so each path keeps its own shade without a second hue.
+const BADGE = ["#63a1ff", "#56c2ff", "#a9c9ff", "#3f74d6", "#8b8c8d", "#6a6b6c"];
 const PATH = { A_ATOMIC_BUNDLE: "Atomic bundle", B_LEADER_WINDOW: "Leader window", C_TIMED: "Timed pushes", C_CONTINUOUS: "Hold vs arbitrage" } as const;
 
 interface Scen { scenario: keyof typeof PATH; direction: "up" | "down"; applicable: boolean; reason: string; costUsd?: string; pushes?: number }
@@ -150,12 +151,12 @@ export function ApiInAction({ coins }: { coins: ApiCoin[] }) {
             Safe to open a $1,000 market on {coin.symbol}?
           </div>
           <svg width="220" height="130" viewBox="0 0 160 96" style={{ margin: "10px auto 0", display: "block" }} aria-hidden>
-            <path d="M18 80 A62 62 0 0 1 142 80" fill="none" stroke="#2c2c2c" strokeWidth="12" strokeLinecap="round" />
-            <path d={`M18 80 A62 62 0 0 1 ${(80 + Math.cos(a) * 62).toFixed(2)} ${(80 - Math.sin(a) * 62).toFixed(2)}`} fill="none" stroke="#3fd18b" strokeWidth="12" strokeLinecap="round" />
-            <text x="80" y="72" textAnchor="middle" fontSize="26" fill="#f2f2f2" fontWeight="500" letterSpacing="-1">
+            <path d="M18 80 A62 62 0 0 1 142 80" fill="none" stroke="#1b1c1e" strokeWidth="12" strokeLinecap="round" />
+            <path d={`M18 80 A62 62 0 0 1 ${(80 + Math.cos(a) * 62).toFixed(2)} ${(80 - Math.sin(a) * 62).toFixed(2)}`} fill="none" stroke="#63a1ff" strokeWidth="12" strokeLinecap="round" />
+            <text x="80" y="72" textAnchor="middle" fontSize="26" fill="#ffffff" fontWeight="400" letterSpacing="0">
               {Number.isFinite(r) ? `${r.toFixed(1)}×` : "∞"}
             </text>
-            <text x="80" y="88" textAnchor="middle" fontSize="9" fill="#9a9a9a">
+            <text x="80" y="88" textAnchor="middle" fontSize="9" fill="#8b8c8d">
               cost ÷ prize · bar 3×
             </text>
           </svg>

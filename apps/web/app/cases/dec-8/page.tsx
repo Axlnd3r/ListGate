@@ -63,7 +63,7 @@ function PriceChart({ market: m, candles }: { market: Market; candles: Candle[] 
     {candles.map(c => <path key={c.t} stroke="var(--case-candle)" fill="none"
       d={`M${x(c.t)} ${y(c.h)}V${y(c.l)} M${x(c.t)-1.8} ${y(c.o)}h1.8 M${x(c.t)} ${y(c.c)}h1.8`}/>)}
     {m.events.filter(e => e.time <= axisEnd).map((e, i) => <a href={`#${e.signature}`} key={e.signature}>
-      <title>{title(e)} · {utc(e.time)}</title><path d={`M${x(e.time)} 26V131`} stroke="var(--case-event)" strokeDasharray="2 4"/>
+      <title>{`${title(e)} · ${utc(e.time)}`}</title><path d={`M${x(e.time)} 26V131`} stroke="var(--case-event)" strokeDasharray="2 4"/>
       <text x={x(e.time)} y="18" textAnchor="middle">{i + 1}</text></a>)}
   </svg></div><figcaption>Base token in USD · coingecko · approx · read {m.candles.at}. Each bar spans the minute’s low and high.
     Left and right ticks give the open and close. Missing minutes have no bar.</figcaption>

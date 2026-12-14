@@ -94,7 +94,7 @@ export default async function VerifyRecordPage({ params }: { params: Promise<{ s
                 </tbody>
               </table>
             </div>
-            {r.warnings.filter((n) => !isCommitNote(n)).map((n) => <p key={n} className="small" style={{ margin: "12px 0 0", color: "var(--citrine)" }}><b>Warning.</b> {n}</p>)}
+            {r.warnings.filter((n) => !isCommitNote(n)).map((n) => <p key={n} className="small" style={{ margin: "12px 0 0", color: "var(--blue)" }}><b>Warning.</b> {n}</p>)}
             {[...r.notes, ...r.warnings.filter(isCommitNote)].map((n) => <p key={n} className="xs" style={{ margin: "10px 0 0" }}>{n}</p>)}
           </div>
         </section>
