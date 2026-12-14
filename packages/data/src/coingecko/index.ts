@@ -182,6 +182,8 @@ function num(x: string | null | undefined, endpoint: string, field: string): Dec
 export function createCoinGeckoClient(opts: {
   apiKey: string;
   baseUrl: string;
+  /** "pro" (paid plans, pro-api host) or "demo" (free Demo key, api.coingecko.com). https://docs.coingecko.com/reference/authentication */
+  plan?: "pro" | "demo";
   fetch?: typeof fetch;
   now?: () => Date;
   ttlMs?: number;
@@ -191,21 +193,29 @@ export function createCoinGeckoClient(opts: {
   const ttl = opts.ttlMs ?? 60_000;
   const base = opts.baseUrl.replace(/\/+$/, "");
   const cache = new Map<string, { t: number; at: string; body: unknown }>();
+  const keyHeader = opts.plan === "demo" ? "x-cg-demo-api-key" : "x-cg-pro-api-key";
 
   async function get(path: string): Promise<{ body: unknown; at: string; endpoint: string }> {
     const endpoint = `/onchain${path}`;
     const hit = cache.get(endpoint);
     const t = now().getTime();
     if (hit && t - hit.t < ttl) return { body: hit.body, at: hit.at, endpoint };
+    // No key (and the real fetch): fail every call with a plain reason, so pages show it instead of crashing.
+    // An injected fetch (tests, recorded fixtures) needs no key.
+    if (!opts.apiKey && !opts.fetch) throw new CoinGeckoError(0, endpoint, "CoinGecko API key not set (COINGECKO_API_KEY).");
     let res: Response;
     try {
       res = await f(`${base}${endpoint}`, {
-        headers: { accept: "application/json", "x-cg-pro-api-key": opts.apiKey },
+        headers: { accept: "application/json", [keyHeader]: opts.apiKey },
       });
     } catch (e) {
       throw new CoinGeckoError(0, endpoint, `CoinGecko request failed: ${(e as Error).name}`);
     }
-    if (!res.ok) throw new CoinGeckoError(res.status, endpoint, `CoinGecko returned HTTP ${res.status} for ${endpoint}`);
+    if (!res.ok) {
+      // Some endpoints and parameters are paid-only (error 10005 "Plan Restricted", https://docs.coingecko.com/docs/errors-and-rate-limits).
+      const plan = opts.plan === "demo" && res.status >= 400 && res.status < 500 && res.status !== 429 ? " (a Demo key may not cover this endpoint; it needs a paid plan such as Analyst)" : "";
+      throw new CoinGeckoError(res.status, endpoint, `CoinGecko returned HTTP ${res.status} for ${endpoint}${plan}`);
+    }
     const body = (await res.json()) as unknown;
     const at = now().toISOString();
     cache.set(endpoint, { t, at, body });

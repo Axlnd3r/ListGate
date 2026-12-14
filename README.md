@@ -136,7 +136,8 @@ ListGate uses CoinGecko's on-chain API (Analyst plan, `x-cg-pro-api-key` header)
 | `/onchain/pools/megafilter` | The board's candidate pools (PumpSwap, $3k–$300k liquidity, by volume and by trade count) and the newest PumpSwap coins (by creation time) |
 | `/onchain/networks/solana/pools/{address}` | Per-pool cross-check of price and liquidity, and recent trade counts (busy or quiet pool) |
 | `/onchain/simple/networks/solana/token_price/{mints}` | USD price of the quote token, to turn reserves into dollars |
-| `/onchain/networks/solana/pools/{address}/ohlcv/{timeframe}` | Live charts, and the 15-second candles behind each market resolution |
+| `/onchain/networks/solana/pools/{address}/ohlcv/{timeframe}` | Live charts, the 15-second candles behind each market resolution, and whether they are too thin to resolve on |
+| `/onchain/networks/solana/pools/{address}/trades` | `/measured`: how fast a 5% push comes back on busy and quiet pools, locked on devnet before it is shown ([`measure-core.ts`](apps/web/lib/measure-core.ts)) |
 
 **Two sources, cross-checked.** CoinGecko gives the list of pools and their USD liquidity. ListGate reads the exact reserves from the chain at one slot. A pool whose on-chain quote depth is under $1,000 is left out of the board, and the board shows how many were left out. On each pool page, CoinGecko's price and the on-chain price are shown side by side, with their deviation.
 
@@ -223,7 +224,7 @@ pnpm typecheck && pnpm test
 
 The tests need no keys. On 11 Dec 2026 they ran 174 passed and 3 skipped: core 116, verify 14, data 18 (1 skipped), web 26 (2 skipped). The skipped ones are live tests. They include hand-computed vectors, property tests, and fixtures recorded from mainnet.
 
-To run the app, copy [`.env.example`](.env.example) to `apps/web/.env.local` and fill in at least `COINGECKO_API_KEY`, `COINGECKO_BASE_URL` and `MAINNET_RPC_URL`. Never commit it. Each variable is explained in the file. Then:
+To run the app, copy [`.env.example`](.env.example) to `apps/web/.env.local` and fill in at least `COINGECKO_API_KEY` (and `MAINNET_RPC_URL`, or the public RPC is used). Never commit it. Each variable is explained in the file. Then:
 
 ```bash
 cd apps/web
@@ -231,6 +232,24 @@ pnpm build && pnpm start
 ```
 
 Publishing and ListGate Markets also need `DEVNET_RPC_URL` and `PUBLISHER_SECRET_KEY` (a devnet keypair). `TENMON_LIVE=1 pnpm --filter @tenmon/data test` runs a live read of a real pool. Deploying: [`docs/DEPLOY.md`](docs/DEPLOY.md).
+
+### Which key runs what
+
+A missing key never crashes a page: the page says which variable is missing, and shows no numbers. The Demo column follows CoinGecko's plan docs ([Demo endpoints](https://docs.coingecko.com/demo/reference/endpoint-overview), [megafilter](https://docs.coingecko.com/reference/pools-megafilter), [pool OHLCV](https://docs.coingecko.com/demo/reference/pool-ohlcv-contract-address)); ListGate was only run with an Analyst key.
+
+| Feature | No key | CoinGecko Demo key | CoinGecko Analyst key |
+|---|---|---|---|
+| Tests, `pnpm verify <sig>`, `/verify` | yes | yes | yes |
+| `/measured`, `/refusals`, `/cases/dec-8` memos (read from devnet and the evidence repo) | yes | yes | yes |
+| `/cases/dec-8` minute charts | no | yes | yes |
+| Pool page and `/api/gate` (verdict, what flips) | no | yes | yes |
+| Real-token check (`/token/<mint>`, `/api/realtoken`) | no | yes (30 tokens per call) | yes |
+| Live chart: 1 m, 5 m, 1 h candles | no | yes | yes |
+| Live chart: 15 s candles | no | no (Demo has no `second` timeframe) | yes |
+| Home board (megafilter) | no | no (Analyst plan and up) | yes |
+| Market resolution (15 s candles), keeper, new `/measured` run (megafilter) | no | no | yes |
+
+Mainnet reads use `MAINNET_RPC_URL`, or Solana's public RPC (rate-limited) when it is empty. Publishing, markets and new records also need `DEVNET_RPC_URL` and `PUBLISHER_SECRET_KEY`; storing evidence needs `EVIDENCE_GITHUB_TOKEN`.
 
 ## Built during the hackathon
 
