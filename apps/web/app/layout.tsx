@@ -26,6 +26,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             <span>LISTGATE</span>
           </a>
           <nav className="navbox">
+            <a href="/judges">Judges</a>
             <a href="/markets">Markets</a>
             <a className="hide-sm" href="/verify">Verify</a>
             <a className="hide-sm" href="/refusals">Refusals</a>
