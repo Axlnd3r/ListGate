@@ -1,5 +1,6 @@
 // POST /api/publish?pool=&profile=&size= — recomputes the report server-side (never trusts a
 // client-sent verdict) and writes its hash to devnet in an SPL Memo.
+import { passingCents } from "@tenmon/core";
 import { NotPumpSwapPoolError } from "@tenmon/data/pumpswap";
 import { deps } from "@/lib/env";
 import { BadParamsError, GateSourceError, buildGateReport, parseParams } from "@/lib/gate-service";
@@ -35,7 +36,7 @@ export async function POST(req: Request): Promise<Response> {
     const evidence = await persistEvidence({
       kind: "verdict",
       canonical: r.canonicalInput,
-      summary: { verdict: o.verdict, maxSafeUsd: o.maxSafeUsd.toFixed(2), targetBps: o.targetMoveBps, S: o.safetyFactor.toFixed(), pool: pool.address, slot: pool.slot, profile: params.profile },
+      summary: { verdict: o.verdict, maxSafeUsd: passingCents(o.maxSafeUsd).toFixed(2), targetBps: o.targetMoveBps, S: o.safetyFactor.toFixed(), pool: pool.address, slot: pool.slot, profile: params.profile },
       memo,
       signature,
       sources: { mainnetSlot: pool.slot, reserves: "rpc (getMultipleAccounts, one slot)", quoteUsd: "coingecko /onchain/simple/networks/solana/token_price" },

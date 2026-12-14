@@ -18,9 +18,9 @@ export const published = [
     label: "Verdict",
     icon: "rerun",
     subject: "Figure / SOL",
-    metric: "Largest safe market",
+    metric: "Rounded limit in the v1 memo",
     value: "$603.73",
-    detail: "The keeper median returned WARN for a $1,000 market at mainnet slot 480,028,573.",
+    detail: "WARN at $1,000. The last passing cent is $603.72 at mainnet slot 480,028,573.",
     signature: "2GR3hQm9nrmmM9BiKFD9S9AjKHWNzpyWZtPv1KxNmvEbZ6jsqqLWEf3e3JZ4y3agJnmJwyQ6Z6iSSDKvag8k1e3C",
   },
   {

@@ -10,6 +10,7 @@ const VERDICT = published[0].signature;
 const MEASURE = published[3].signature;
 
 const PATH: { t: string; href: string; label: string; what: string }[] = [
+  { t: "0:00", href: "/simulate", label: "Replay Figure / SOL", what: "Try a smaller position, then remove liquidity. Compare the last passing cent with the original memo." },
   { t: "0:30", href: "/#board", label: "Check a live coin", what: "Choose a pool. Change the size or oracle and see what flips the verdict." },
   { t: "1:00", href: `/verify/${VERDICT}`, label: "Re-run a published verdict", what: "Compare the stored input with the devnet memo. Press “Tamper with one number” to see the hash check fail." },
   { t: "1:30", href: "/measured", label: "Explore price recovery", what: "See how often prices recovered in busy pools and why the data is inconclusive for quiet pools." },

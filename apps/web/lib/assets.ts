@@ -1,6 +1,6 @@
 // Board rows → plain assets for the browser (strings only).
 import type { Board } from "./board";
-import { usd } from "./fmt";
+import { limitUsd, usd } from "./fmt";
 
 export interface Asset {
   address: string;
@@ -28,7 +28,7 @@ export function toAssets(b: Board | null): Asset[] {
     verdict: r.verdict1k,
     cost10: usd(r.cost10Keeper),
     cost10Low: usd(r.cost10Spot),
-    maxSafe: usd(r.maxSafeKeeper),
+    maxSafe: limitUsd(r.maxSafeKeeper),
     depth: usd(r.quoteDepthUsd),
     depthUsd: Math.round(r.quoteDepthUsd.toNumber()),
     slot: r.slot,

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { COINGECKO_ATTRIBUTION } from "@tenmon/data/coingecko";
+import { published } from "@/lib/records";
 import { TamperButton } from "@/components/TamperButton";
 import { SIGNATURE, verifySignature } from "@/lib/verify-service";
 
@@ -59,6 +60,12 @@ export default async function VerifyRecordPage({ params }: { params: Promise<{ s
         </div>
       </div>
       <p className="fg2" style={{ maxWidth: 820 }}>{v.error ?? r?.headline}</p>
+      {r?.status === "VERIFIED" && v.chain?.memo?.startsWith("tenmon:v1 ") && (
+        <p className="small fg2">
+          This legacy memo rounded the estimated limit to the nearest cent. The last passing amount can be one cent lower.
+          {signature === published[0].signature && <> <a className="lime" href="/simulate">Check the passing limit →</a></>}
+        </p>
+      )}
 
       <section style={{ paddingTop: 8 }}>
         <div className="card">

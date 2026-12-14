@@ -6,13 +6,21 @@ ListGate checks a Solana token before a market or a trader relies on its price. 
 
 1. **Is this the token you think it is?** It checks the mint against CoinGecko's listings and against look-alike tickers.
 2. **What would it cost to fake its price?** It reads the PumpSwap pool from mainnet at one slot and prices every way to push the price an oracle sees.
-3. **Is that cost bigger than what a trader can win?** It returns **PASS / WARN / FAIL** and the **largest market that is still safe to open**.
+3. **Is that cost bigger than what a trader can win?** It returns **PASS / WARN / FAIL** and the **highest position limit that passes the model**.
 
 **ListGate Markets** puts the gate to work. It opens devnet prediction markets whose liquidity is capped by what faking the resolution would cost.
 
 > **ListGate started as TenMon** (first commit 4 Dec 2026), our entry to the Solana Perps & Prediction Markets hackathon: [repo](https://github.com/Axlnd3r/TenMon) and [app](https://tenmon-pink.vercel.app), both frozen as submitted on 8 Dec. This repo carries the full history. What is new for the CoinGecko Long Tail hackathon is listed under [Built during the hackathon](#built-during-the-hackathon). On-chain memos, package names (`@tenmon/*`) and `TENMON_*` variables keep the old name, because published records cannot change. Mainnet is read only; every write goes to devnet. No token. Not financial advice.
 
 ## See it
+
+**Try the position simulator.** Start the app and open [the local replay](http://localhost:3000/simulate). No wallet, network data request or key is needed for this replay. A copy of the [Figure / SOL inputs](https://github.com/Axlnd3r/listgate-evidence/blob/main/evidence/verdict/331ae7418f2d353d7f6ea74290ef88a56d44a94fb98b9d6010292678ec3ee838.json) is checked against the pinned hash and memo. Use [Verify](https://listgate.vercel.app/verify/2GR3hQm9nrmmM9BiKFD9S9AjKHWNzpyWZtPv1KxNmvEbZ6jsqqLWEf3e3JZ4y3agJnmJwyQ6Z6iSSDKvag8k1e3C) for a fresh comparison with the devnet record.
+
+1. At Solana slot 480028573 on 11 Dec 2026, the saved $1,000 position returns WARN under the keeper median. Try $600 for PASS and $2,000 for FAIL.
+2. Select **Use PASS limit**. The last passing cent is $603.72. Enter $603.73 and the result changes to WARN. The immutable v1 memo shows $603.73 because it rounded the estimate to the nearest cent.
+3. Reset, then remove 50% of liquidity. The same $1,000 position now fails. This manual scenario scales both reserves proportionally and keeps the starting price fixed. Fast price correction remains assumed. The replay cannot publish or trade.
+
+On a live pool, only the selected position and price profile can be sent for a fresh server-side read. Simulated depth disables publishing. Market creation uses a separate prediction-market check. [Data provided by CoinGecko](https://www.coingecko.com/en/api).
 
 <table>
 <tr>
@@ -21,8 +29,8 @@ ListGate checks a Solana token before a market or a trader relies on its price. 
 <em>Start with one coin or browse the live pool board. · 2026-12-08 08:57:22 UTC</em>
 </td>
 <td width="50%" valign="top">
-<a href="docs/img/verdict.jpg"><img src="docs/img/verdict.jpg" alt="Verdict gauge comparing the estimated cost to the payout on a SANTAHAT market"></a><br>
-<em>The gauge compares estimated cost with the prize for a $1,000 market. · 2026-12-08 08:57:24 UTC</em>
+<a href="docs/img/simulator.jpg"><img src="docs/img/simulator.jpg" alt="The Figure / SOL simulator shows WARN at $1,000 and a highest passing position of $603.72"></a><br>
+<em>Figure / SOL replay at slot 480028573. Captured 2026-12-14 08:03:17 UTC.</em>
 </td>
 </tr>
 <tr>
@@ -104,6 +112,8 @@ Code: [`apps/web/lib/markets.ts`](apps/web/lib/markets.ts), resolver [`packages/
 
 **API**
 
+Use `flips.size.warnAboveUsd` for a position in whole cents. The API preserves the unrounded boundary in `overall.maxSafeUsd`. New `tenmon:v2` verdict memos round that boundary down to cents. The verifier reads each version using its original rounding rule. The cost formula and safety factor are unchanged.
+
 ```
 GET  /api/gate?pool=<PumpSwap pool>&profile=KEEPER_MEDIAN|SPOT_AT_READ|RESOLVER_MEDIAN&size=<USD>
      → 200 { overall: { verdict, ratio, maxSafeUsd, ... }, perTarget, pushTable, input, assumptionsHash, crossCheck,
@@ -147,14 +157,14 @@ Code: [`packages/data/src/coingecko/`](packages/data/src/coingecko/). Endpoint a
 
 - **Mainnet, read only.** Each verdict reads the pool, both vaults, both mints, PumpSwap's `GlobalConfig` and the Pump Fees `FeeConfig` in one `getMultipleAccounts` at one slot. The fee is the exact tier the PumpSwap program would charge.
 - **Solana-specific attack paths.** Atomic bundles, a leader's 4-slot window, and off-chain keeper sampling.
-- **Devnet SPL Memo as the public record.** Verdicts (`tenmon:v1`), markets, refusals, flags and resolutions are memos from ListGate's publisher. `/markets` reads them back from the chain, with no database.
+- **Devnet SPL Memo as the public record.** Verdicts (`tenmon:v2`, previously `tenmon:v1`), markets, refusals, flags and resolutions are memos from ListGate's publisher. `/markets` reads them back from the chain, with no database.
 - **PREDICT pm-AMM on devnet.** Program `GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y`: create, swap, resolve and claim.
 - **Burner wallets.** The browser signs trades with a devnet burner key; the collateral is tUSD, ListGate's own devnet test dollar (mint `6F41BwZgTNcxXSdr6i2mGsW2gWqtnhBN7zVahNxjvoUF`, no value).
 
 ## Re-run any verdict
 
 Every record ListGate publishes on devnet carries a sha256 hash in its memo:
-- verdicts (`tenmon:v1 … hash=…`);
+- verdicts (`tenmon:v2 … hash=…` and legacy `tenmon:v1` records);
 - markets (`tenmon:market:v2`);
 - re-check flags and refusals (`hash=` from 11 Dec);
 - resolutions (`tenmon:resolve:v2 … samples=…`, the hash of the 30 price samples).
@@ -182,7 +192,7 @@ Records from 11 Dec 2026 that anyone can re-run now:
 
 | Record | Devnet tx | What the memo says |
 |---|---|---|
-| Verdict | [`2GR3hQm9…`](https://explorer.solana.com/tx/2GR3hQm9nrmmM9BiKFD9S9AjKHWNzpyWZtPv1KxNmvEbZ6jsqqLWEf3e3JZ4y3agJnmJwyQ6Z6iSSDKvag8k1e3C?cluster=devnet) | Figure/SOL pool at mainnet slot 480,028,573, keeper median, $1,000: WARN, max safe $603.73 |
+| Verdict | [`2GR3hQm9…`](https://explorer.solana.com/tx/2GR3hQm9nrmmM9BiKFD9S9AjKHWNzpyWZtPv1KxNmvEbZ6jsqqLWEf3e3JZ4y3agJnmJwyQ6Z6iSSDKvag8k1e3C?cluster=devnet) | Figure/SOL pool at mainnet slot 480,028,573, keeper median, $1,000: WARN, v1 rounded estimate $603.73, last passing cent $603.72 |
 | Market | [`pdKPHHRQ…`](https://explorer.solana.com/tx/pdKPHHRQED5V1RoQEV12ci25pCGPeDAkfRotXpfvZbc3MBnqRnW4Qzfhn1FKy1m8g4xRtFngCmWRib3V8w726FT?cluster=devnet) | AU79, active pool (1,580 trades in 15 min): faking the resolution costs $8,452.15, deposit capped at 250 tUSD |
 | Resolution | [`PAYFdn5M…`](https://explorer.solana.com/tx/PAYFdn5Mqq41mq7LQAFgE7vSQ6sYJBpz9hmRAT7hk8xHePSfPee2HUkaXM8TrNDkuGJzM4FhTbjcmScNib2j2Uc?cluster=devnet) | the same market: 30-sample median $0.59982914, below the $0.6316 strike, so NO |
 
@@ -222,7 +232,7 @@ pnpm install --frozen-lockfile
 pnpm typecheck && pnpm test
 ```
 
-The tests need no keys. On 11 Dec 2026 they ran 174 passed and 3 skipped: core 116, verify 14, data 18 (1 skipped), web 26 (2 skipped). The skipped ones are live tests. They include hand-computed vectors, property tests, and fixtures recorded from mainnet.
+The tests need no keys. On 14 Dec 2026, 206 tests passed and 3 were skipped (core 121, verify 14, data 22 with 1 skipped, web 49 with 2 skipped). The skipped ones are live tests. They include hand-computed vectors, property tests, and fixtures recorded from mainnet.
 
 To run the app, copy [`.env.example`](.env.example) to `apps/web/.env.local` and fill in at least `COINGECKO_API_KEY` (and `MAINNET_RPC_URL`, or the public RPC is used). Never commit it. Each variable is explained in the file. Then:
 
@@ -239,7 +249,7 @@ A missing key never crashes a page: the page says which variable is missing, and
 
 | Feature | No key | CoinGecko Demo key | CoinGecko Analyst key |
 |---|---|---|---|
-| Tests, `pnpm verify <sig>`, `/verify` | yes | yes | yes |
+| Tests, `pnpm verify <sig>`, `/verify`, `/simulate` | yes | yes | yes |
 | `/measured`, `/refusals`, `/cases/dec-8` memos (read from devnet and the evidence repo) | yes | yes | yes |
 | `/cases/dec-8` minute charts | no | yes | yes |
 | Pool page and `/api/gate` (verdict, what flips) | no | yes | yes |
@@ -259,6 +269,7 @@ Mainnet reads use `MAINNET_RPC_URL`, or Solana's public RPC (rate-limited) when 
   - **Repo clean-up for judges** (11 Dec): `.env.example` matched to the code, an honest RPC footer, Node 22/24 test fixes, and a deploy guide.
   - **Re-run any record** (11 Dec): stored evidence for every devnet record, memo v2 with full hashes, and a keyless `pnpm verify`.
   - **Verify in the browser, what flips, refusals** (11–12 Dec): `/verify` with Tamper, "Re-run" links on every published record, a "what flips it" line under every verdict (and `flips` in `/api/gate`), `/refusals`, and the thin-data warning on resolutions.
+  - **Position simulator** (14 Dec). Replay a saved verdict, test liquidity loss and snap to a whole cent on both historical and live pools. [Source](apps/web/components/RiskSimulator.tsx) · [Replay tests](apps/web/test/simulation.test.ts).
 
 ## What ListGate does not catch
 
@@ -281,7 +292,7 @@ ListGate Markets are resolved by ListGate from CoinGecko candles. The evidence m
 - Concentrated-liquidity pools (Raydium, Orca, Meteora).
 - Tokenized stocks (xStocks) when NYSE is closed, when the only price comes from a thin DEX pool.
 - An on-chain verdict account that other programs can read.
-- A pilot with one launcher.
+- [Run a pilot with a market operator](submission/pilot.md) and record how often the decision changes.
 - Automatic daily measurement.
 
 ## Credits and prior art

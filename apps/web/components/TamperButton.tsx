@@ -28,7 +28,7 @@ interface Outcome {
 
 const COMPARE: Record<string, string> = {
   verdict: "verdict",
-  max_safe_usd: "largest safe size (USD)",
+  max_safe_usd: "recorded limit (USD)",
   cost: "cost to fake (USD)",
   safe: "largest safe market (USD)",
   median: "median price (USD)",

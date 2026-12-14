@@ -1,5 +1,4 @@
-// A pool snapshot that can cross the server → browser boundary (Decimals as strings),
-// so the browser can re-run the exact same core math when the user moves a slider.
+// Shared client-side profiles and board calculations.
 import {
   D,
   DEFAULT_ARB_CLOSE_SEC,
@@ -14,52 +13,8 @@ import {
   type OracleProfile,
   type PoolState,
   type ProfileKind,
-  type Sourced,
   type Verdict,
 } from "@tenmon/core";
-
-type SDec = Omit<Sourced<Decimal>, "value"> & { value: string };
-
-export interface PoolSnapshot {
-  address: string;
-  baseMint: string;
-  quoteMint: string;
-  slot: number;
-  baseReserve: SDec;
-  quoteReserve: SDec;
-  quoteUsd: SDec;
-  fee: PoolState["fee"];
-}
-
-const dehydrate = (s: Sourced<Decimal>): SDec => ({ ...s, value: s.value.toFixed() });
-const hydrate = (s: SDec): Sourced<Decimal> => ({ ...s, value: new D(s.value) });
-
-export function toSnapshot(p: PoolState): PoolSnapshot {
-  return {
-    address: p.address,
-    baseMint: p.baseMint,
-    quoteMint: p.quoteMint,
-    slot: p.slot,
-    baseReserve: dehydrate(p.baseReserve),
-    quoteReserve: dehydrate(p.quoteReserve),
-    quoteUsd: dehydrate(p.quoteUsd),
-    fee: p.fee,
-  };
-}
-
-export function fromSnapshot(s: PoolSnapshot): PoolState {
-  return {
-    address: s.address,
-    dex: "pumpswap",
-    baseMint: s.baseMint,
-    quoteMint: s.quoteMint,
-    slot: s.slot,
-    baseReserve: hydrate(s.baseReserve),
-    quoteReserve: hydrate(s.quoteReserve),
-    quoteUsd: hydrate(s.quoteUsd),
-    fee: s.fee,
-  };
-}
 
 export function profileOf(kind: ProfileKind): OracleProfile {
   if (kind === "SPOT_AT_READ") {

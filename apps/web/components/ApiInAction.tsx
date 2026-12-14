@@ -2,10 +2,10 @@
 // "See the gate in action": tabs over one coin. Every tab is backed by a real call to ListGate's API;
 // the right panel shows the request, the real status and latency, and an excerpt of the real response.
 import { useEffect, useState } from "react";
-import { usd } from "@/lib/fmt";
+import { limitUsd, usd } from "@/lib/fmt";
 import { coinBands, coinIsQuote, type Band } from "@/lib/coin";
 import { LiveChart } from "./LiveChart";
-import { D } from "@tenmon/core";
+import { D, passingCents } from "@tenmon/core";
 
 export interface ApiCoin {
   address: string;
@@ -167,7 +167,7 @@ export function ApiInAction({ coins }: { coins: ApiCoin[] }) {
           <div className="vrows">
             <div><span>Weakest move</span><span>+{g.overall.targetMoveBps / 100}%</span></div>
             <div><span>Prize at that move</span><span>{money(g.overall.rewardUsd)}</span></div>
-            <div><span>Largest safe market</span><span>{money(g.overall.maxSafeUsd)}</span></div>
+            <div><span>Largest safe market</span><span>{limitUsd(new D(g.overall.maxSafeUsd))}</span></div>
           </div>
         </div>
       );
@@ -208,10 +208,10 @@ export function ApiInAction({ coins }: { coins: ApiCoin[] }) {
         <div className="aia-card">
           <div className="aia-title">What a published verdict says</div>
           <pre className="memo">
-            tenmon:v1 verdict=<b>{g.overall.verdict}</b>
+            tenmon:v2 verdict=<b>{g.overall.verdict}</b>
             {"\n"}hash={g.assumptionsHash.slice(0, 20)}…{"\n"}pool={coin.address.slice(0, 8)}…{coin.address.slice(-4)} slot={g.input.pool.slot}
             {"\n"}profile=KEEPER_MEDIAN target_bps={g.overall.targetMoveBps}
-            {"\n"}max_safe_usd={n(g.overall.maxSafeUsd).toFixed(2)} S={g.overall.safetyFactor}
+            {"\n"}max_safe_usd={passingCents(new D(g.overall.maxSafeUsd)).toFixed(2)} S={g.overall.safetyFactor}
           </pre>
           <p className="xs muted" style={{ marginTop: 14 }}>
             Written to Solana devnet as an SPL Memo. sha256 of the inputs file must equal the hash. Overall exactness: {g.exactness}.
