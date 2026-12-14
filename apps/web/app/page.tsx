@@ -3,8 +3,7 @@ import { redirect } from "next/navigation";
 import { ApiInAction } from "@/components/ApiInAction";
 import { CommandWindow } from "@/components/CommandWindow";
 import { Glyph, type GlyphName } from "@/components/Glyph";
-import { HeroArt } from "@/components/HeroArt";
-import { LivePrices } from "@/components/LivePrices";
+import { GateLight, HeroArt } from "@/components/HeroArt";
 import { toAssets, VERDICT_WORD } from "@/lib/assets";
 import { getBoard, getUniverse, type Board } from "@/lib/board";
 import { boardConfigNote } from "@/lib/env";
@@ -19,17 +18,17 @@ async function go(form: FormData) {
   redirect(`/token/${q}`);
 }
 
-const GATE: { icon: GlyphName; title: string; body: string }[] = [
-  { icon: "paths", title: "Four attack paths", body: "Atomic bundle, leader window, timed pushes, and holding against arbitrage. Closed-form, 50-digit math." },
-  { icon: "oracle", title: "Oracle aware", body: "A 26-sample keeper median forces 14 pushes over about 91 s. A spot oracle needs one transaction." },
-  { icon: "memo", title: "A record on Solana", body: "Publish a verdict as a devnet SPL Memo with the sha256 of its exact inputs. Anyone can re-check it." },
+const PROOF: { icon: GlyphName; href: string; title: string; body: string }[] = [
+  { icon: "rerun", href: "/verify", title: "Re-run any verdict", body: "Recompute a devnet memo from its stored input, then tamper with one number." },
+  { icon: "clock", href: "/measured", title: "Measured, not assumed", body: "14,586 CoinGecko trades on 51 pools: how fast a 5% push comes back." },
+  { icon: "refuse", href: "/refusals", title: "When ListGate said no", body: "Refused markets, stopped buys, resolutions withheld on thin data." },
+  { icon: "memo", href: "/cases/dec-8", title: "The 8 Dec case", body: "Two markets opened on pools that emptied, and the rules that changed." },
 ];
 
-const PROOF: { icon: GlyphName; href: string; title: string; body: string; go: string }[] = [
-  { icon: "rerun", href: "/verify", title: "Re-run any verdict", body: "Fetch a memo from Solana devnet, recompute every number from its stored input, then tamper with one and watch the hash refuse it.", go: "Open Verify" },
-  { icon: "clock", href: "/measured", title: "Measured, not assumed", body: "14,586 CoinGecko trades on 51 pools, locked on devnet before display: how fast a 5% push comes back on busy and quiet pools.", go: "Open Measured" },
-  { icon: "refuse", href: "/refusals", title: "When ListGate said no", body: "Markets refused, buys stopped and resolutions withheld on thin data, each with its memo and a Re-run link.", go: "Open Refusals" },
-];
+// The terminal shows the output of `pnpm verify` on the Figure verdict, run with no keys and no environment on
+// 14 Dec 2026 at 05:05 UTC. Long values are shortened with "…"; the explorer and evidence links, the version note
+// and 8 of the 14 check rows (all OK) are left out.
+const VERIFY_SIG = "2GR3hQm9nrmmM9BiKFD9S9AjKHWNzpyWZtPv1KxNmvEbZ6jsqqLWEf3e3JZ4y3agJnmJwyQ6Z6iSSDKvag8k1e3C";
 
 export default async function Home({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
@@ -44,163 +43,192 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
   const configNote = boardConfigNote();
   const cheapest = rows[0];
   const maxCost = rows.reduce((m, r) => (r.cost10Keeper.gt(m) ? r.cost10Keeper : m), new D(10));
-  // Verdict example: the cheapest active pool, a +10% move on a $1,000 market (the prize is $100).
-  const ratio = cheapest ? cheapest.cost10Keeper.div(100).toNumber() : 0;
   const slot = universe?.slot ?? board?.slot ?? 0;
 
   return (
     <main>
-      {/* ── hero ── */}
+      {/* ── hero: the statement, live numbers in the gate, and the app window ── */}
       <section className="hero">
         <HeroArt />
-        <h1 className="h1">Know what it costs to fake a price.</h1>
-        <p className="sub">
-          The listing gate for Solana perps and prediction markets. Every new coin, read from mainnet and priced before anyone
-          lists it.
-        </p>
-        <div className="ctaRow">
-          <a className="mbtn" href="#check">
-            Check a coin <kbd>/</kbd>
-          </a>
-          <a className="dbtn" href="/judges">
-            The 3-minute tour
-          </a>
-        </div>
-        <div className="meta">
-          {slot ? <span>slot {slot.toLocaleString("en-US")}</span> : null}
-          {newest.length ? (
-            <span>
-              {newest.length} newest coins · {fails} fail a $1k market
+        <div className="hero-grid">
+          <div className="hero-copy">
+            <span className="eb">
+              <span className="ping" /> Listing gate · Solana
             </span>
-          ) : null}
-          <span>
-            <a href="https://www.coingecko.com/en/api">Data provided by CoinGecko</a>
-          </span>
+            <h1 className="h1">Before you list a coin, price the attack.</h1>
+            <p className="sub">
+              ListGate reads the pool on Solana mainnet at one slot, prices the cheapest way to fake what your oracle sees with
+              CoinGecko data, and gives the largest market that stays safe. Every verdict can be re-run.
+            </p>
+            <div className="ctaRow">
+              <a className="mbtn" href="#check">
+                Check a coin <kbd>/</kbd>
+              </a>
+              <a className="dbtn" href="/judges">
+                The 3-minute tour
+              </a>
+            </div>
+            <p className="for">For perps launchers, prediction markets, lending curators and traders.</p>
+          </div>
+          <div className="hero-side">
+            <GateLight />
+            <div className="stat">
+              <span>Mainnet slot</span>
+              <b>{slot ? slot.toLocaleString("en-US") : "—"}</b>
+            </div>
+            <div className="stat">
+              <span>Newest coins read</span>
+              <b>{newest.length || "—"}</b>
+            </div>
+            <div className="stat">
+              <span>Fail a $1k market</span>
+              <b className="blue">{newest.length ? fails : "—"}</b>
+            </div>
+          </div>
         </div>
         <CommandWindow board={boardAssets} newest={newest} slot={slot} note={configNote} bad={Boolean(sp.bad)} action={go} />
       </section>
 
-      {/* ── the gate ── */}
+      {/* ── 01: how the gate decides ── */}
       <section className="sec" id="gate">
-        <div className="sechd">
-          <span className="eb">The gate</span>
-          <h2 className="h2">Everything a listing gate needs, in one read.</h2>
-          <p>Reserves, fee tiers and the oracle&apos;s sampling, read at one slot and turned into one number a market creator can act on.</p>
-        </div>
-        <div className="duo">
-          <div className="wide">
-            <h3>Live prices</h3>
-            <p>Spot prices from each pool&apos;s reserves on Solana every few seconds, for the coins a market might list next.</p>
-            {rows.length > 0 ? (
-              <LivePrices
-                rows={rows.slice(0, 5).map((r) => ({
-                  address: r.address,
-                  symbol: r.symbol,
-                  image: r.image,
-                  price: r.priceUsd.toSignificantDigits(10).toNumber(),
-                  change24h: r.change24hPct,
-                }))}
-              />
-            ) : (
-              <div className="err" style={{ marginTop: 28 }}>
-                The board could not be loaded. No numbers are shown.{configNote ? ` ${configNote}` : ""}
-              </div>
-            )}
+        <div className="chap">
+          <div className="chap-idx">
+            <span>
+              <b>01</b> How the gate decides
+            </span>
+            <span>one read · one number</span>
           </div>
-          <div className="wide">
-            <h3>A verdict for your market</h3>
-            <p>Cost divided by what a position wins. Three times the prize or more passes. The largest safe market comes out of the same math.</p>
+          <h2 className="h2">Read the pool, price the attack, size the market.</h2>
+          <p>Each step below shows the live numbers of the cheapest coin on the board right now.</p>
+        </div>
+        <ol className="steps">
+          <li>
+            <span className="keycap">1</span>
+            <h3>Read the pool</h3>
+            <p>Pool, vaults, mints and fee config in a single read at one mainnet slot, so no number mixes two moments.</p>
             {cheapest ? (
-              <a className="vex" href={`/pool/${cheapest.address}`} style={{ display: "block" }}>
-                <div className="q">Safe to open a $1,000 market on {cheapest.symbol}?</div>
-                <div className="meter" aria-hidden>
-                  <i style={{ width: `${Math.max(1.5, Math.min(100, (ratio / 4) * 100))}%` }} />
-                  <b style={{ left: "75%" }} />
-                </div>
-                <div className="scale">
-                  <span>0×</span>
-                  <span style={{ marginLeft: "auto", marginRight: "calc(25% - 10px)" }}>3× passes</span>
-                  <span>4×</span>
-                </div>
-                <div className="res">
-                  <span className="ratio">{ratio.toFixed(1)}×</span>
-                  <span className={`vb ${cheapest.verdict1k}`}>{VERDICT_WORD[cheapest.verdict1k]}</span>
-                </div>
-                <div className="foot">
-                  +10% costs {usd(cheapest.cost10Keeper)} against a $100 prize · safe up to {usd(cheapest.maxSafeKeeper)}
-                </div>
-              </a>
+              <div className="step-live">
+                <span className="k">{cheapest.symbol} · now</span>
+                slot <b>{cheapest.slot.toLocaleString("en-US")}</b>
+                <br />
+                quote depth <b>{usd(cheapest.quoteDepthUsd)}</b>
+              </div>
             ) : null}
+          </li>
+          <li>
+            <span className="keycap">2</span>
+            <h3>Price the attack</h3>
+            <p>Atomic bundle, leader window, timed pushes and holding against arbitrage, against the oracle that reads this pool.</p>
+            {cheapest ? (
+              <div className="step-live">
+                <span className="k">{cheapest.symbol} · keeper median</span>
+                +10% costs <b>{usd(cheapest.cost10Keeper)}</b>
+                <br />
+                low case, nobody corrects <b>{usd(cheapest.cost10Spot)}</b>
+              </div>
+            ) : null}
+          </li>
+          <li>
+            <span className="keycap on">3</span>
+            <h3>Size the market</h3>
+            <p>Cost divided by what a position wins. Three times the prize or more passes; the largest safe market comes from the same math.</p>
+            {cheapest ? (
+              <div className="step-live">
+                <span className="k">{cheapest.symbol} · $1,000 market</span>
+                verdict <span className={`vb ${cheapest.verdict1k}`}>{VERDICT_WORD[cheapest.verdict1k]}</span>
+                <br />
+                safe up to <b>{usd(cheapest.maxSafeKeeper)}</b>
+              </div>
+            ) : null}
+          </li>
+        </ol>
+        {cheapest ? (
+          <p className="steps-foot">
+            Reserves: mainnet RPC at the slot shown. Prices and volume: <a href="https://www.coingecko.com/en/api">Data provided by CoinGecko</a>.
+            Estimates with stated assumptions; the pool page shows the math.
+          </p>
+        ) : (
+          <div className="err" style={{ marginTop: 24 }}>
+            The board could not be loaded, so no live numbers are shown.{configNote ? ` ${configNote}` : ""}
           </div>
-        </div>
-        <div className="feat">
-          {GATE.map((g) => (
-            <div className="fcard" key={g.title}>
-              <span className="icon">
-                <Glyph name={g.icon} />
-              </span>
-              <h3>{g.title}</h3>
-              <p>{g.body}</p>
-            </div>
-          ))}
-        </div>
+        )}
       </section>
 
-      {/* ── proof ── */}
+      {/* ── 02: proof ── */}
       <section className="sec" id="proof">
-        <div className="sechd">
-          <span className="eb">Check the checker</span>
-          <h2 className="h2">Every number can be re-run.</h2>
-          <p>
-            Each verdict, market and resolution is a memo on Solana devnet with its exact input stored. You need no key and no
-            trust in this site to recompute it.
-          </p>
+        <div className="chap">
+          <div className="chap-idx">
+            <span>
+              <b>02</b> Proof
+            </span>
+            <span>no key · no trust</span>
+          </div>
+          <h2 className="h2">Don&apos;t trust this page. Re-run it.</h2>
+          <p>Every verdict, market and resolution is a memo on Solana devnet with its exact input stored. Anyone can recompute it.</p>
         </div>
-        <div className="feat" style={{ marginTop: 0 }}>
-          {PROOF.map((p) => (
-            <a className="fcard" href={p.href} key={p.href}>
-              <span className="icon">
-                <Glyph name={p.icon} />
+        <div className="proof">
+          <nav className="plist" aria-label="Proof pages">
+            {PROOF.map((p) => (
+              <a href={p.href} key={p.href}>
+                <span className="icon">
+                  <Glyph name={p.icon} />
+                </span>
+                <span className="tx">
+                  <b>{p.title}</b>
+                  <span>{p.body}</span>
+                </span>
+                <span className="go">
+                  <Glyph name="arrow" size={16} />
+                </span>
+              </a>
+            ))}
+          </nav>
+          <div className="term">
+            <div className="term-h">
+              <span>Terminal · no keys</span>
+              <span>exit 0</span>
+            </div>
+            <pre>
+              <span className="p">$ pnpm verify {VERIFY_SIG.slice(0, 10)}…{VERIFY_SIG.slice(-6)}</span>
+              {"\n"}
+              <span className="w">ListGate verify: devnet tx {VERIFY_SIG.slice(0, 10)}…{VERIFY_SIG.slice(-6)}</span>
+              {"\n  time: 2026-12-11T02:07:12.000Z · signer: 6ZRPW2RF…kuB7Rg12"}
+              {"\n  memo: tenmon:v1 verdict=WARN hash=331ae741…ec3ee838 … max_safe_usd=603.73 S=3\n\n"}
+              {"  check                                 on record     re-run        ok\n"}
+              {"  signed by ListGate's publisher        6ZRPW2RF…     6ZRPW2RF…     "}<span className="ok">OK</span>
+              {"\n  evidence hash = sha256(stored input)  331ae741…     331ae741…     "}<span className="ok">OK</span>
+              {"\n  memo in evidence = memo on chain      tenmon:v1 …   tenmon:v1 …   "}<span className="ok">OK</span>
+              {"\n  verdict                               WARN          WARN          "}<span className="ok">OK</span>
+              {"\n  max_safe_usd                          603.73        603.73        "}<span className="ok">OK</span>
+              {"\n  slot                                  480028573     480028573     "}<span className="ok">OK</span>
+              {"\n\n"}
+              <span className="last">
+                <span className="v">VERIFIED</span>
+                {": Re-run matches: every number in the verdict memo was recomputed from the stored input."}
               </span>
-              <h3>{p.title}</h3>
-              <p>{p.body}</p>
-              <span className="go">{p.go} →</span>
-            </a>
-          ))}
+            </pre>
+            <div className="term-cap">
+              Run on 14 Dec 2026, 05:05 UTC, with no environment. Long values are shortened with &ldquo;…&rdquo;; the explorer and
+              evidence links, a version note and 8 more check rows (all OK) are left out.{" "}
+              <a className="rerun" href={`/verify/${VERIFY_SIG}`}>
+                Re-run in the browser
+              </a>
+            </div>
+          </div>
         </div>
-        <p className="note" style={{ textAlign: "center", maxWidth: "none" }}>
-          <a href="/judges">The 3-minute path for judges</a> · <a href="/cases/dec-8">The 8 Dec case: two markets on pools that emptied</a>
-        </p>
       </section>
 
-      {/* ── the gate in action ── */}
-      {rows.length > 0 ? (
-        <section className="sec" id="action">
-          <div className="sechd">
-            <span className="eb">Live API</span>
-            <h2 className="h2">See the gate in action.</h2>
-            <p>Every panel is a live call to ListGate&apos;s API for a real coin, with the real response and latency.</p>
-          </div>
-          <ApiInAction coins={rows.slice(0, 4).map((r) => ({ address: r.address, symbol: r.symbol, image: r.image }))} />
-        </section>
-      ) : null}
-
-      {/* ── board ── */}
+      {/* ── 03: the board ── */}
       <section className="sec" id="board">
-        <div className="sechd">
-          <span className="eb">The board</span>
+        <div className="chap">
+          <div className="chap-idx">
+            <span>
+              <b>03</b> The board
+            </span>
+            <span>{board ? `slot ${board.slot.toLocaleString("en-US")} · every 60 s` : "live"}</span>
+          </div>
           <h2 className="h2">Cheapest to fake, first.</h2>
-          <p>
-            {board ? (
-              <>
-                <span className="ping" style={{ marginRight: 10 }} />
-                Slot {board.slot.toLocaleString("en-US")}, refreshed every 60 s. Two numbers per coin: bots correcting the price,
-                and the low case where nobody does.
-              </>
-            ) : (
-              "Live long-tail pools."
-            )}
-          </p>
+          <p>Two numbers per coin: bots correcting the price, and the low case where nobody does. The true cost sits between them.</p>
         </div>
         {!board || rows.length === 0 ? (
           <div className="err">The board could not be loaded ({configNote?.replace(/\.$/, "") ?? "RPC or CoinGecko failed"}). No numbers are shown.</div>
@@ -262,77 +290,35 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
         <p className="note">
           &ldquo;To fake +10%&rdquo; assumes bots correct the price within seconds, so the attacker must push again at each of the
           keeper&apos;s samples. &ldquo;Low case&rdquo; is the cost if nobody corrects it (also the cost against a spot oracle).
-          The true cost sits between them. Pool lists and volume: <a href="https://www.coingecko.com/en/api">Data provided by CoinGecko</a>.
-          Reserves and fees: mainnet RPC at the slot shown; pools under $1,000 of on-chain quote depth are left out ({board?.belowFloor ?? 0} this minute).
+          Pool lists and volume: <a href="https://www.coingecko.com/en/api">Data provided by CoinGecko</a>. Reserves and fees:
+          mainnet RPC at the slot shown; pools under $1,000 of on-chain quote depth are left out ({board?.belowFloor ?? 0} this minute).
         </p>
       </section>
 
-      {/* ── who ── */}
-      <section className="sec">
-        <div className="sechd">
-          <span className="eb">Who checks</span>
-          <h2 className="h2">Anyone whose market settles on a pool price.</h2>
-        </div>
-        <div className="who">
-          {[
-            ["Perps launchers", "Size a new market by the largest safe position instead of a static liquidity floor."],
-            ["Prediction markets", "Cap a price market's vault so faking the strike costs more than it pays."],
-            ["Lending curators", "Choose collateral caps for long-tail tokens from what a pump would cost."],
-            ["Traders", "See whether the market you are in can be pushed against you, and for how much."],
-          ].map(([t, d]) => (
-            <div key={t}>
-              <b>{t}</b>
-              <p>{d}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* ── api ── */}
+      {/* ── 04: API ── */}
       <section className="sec" id="api">
-        <div className="sechd">
-          <span className="eb">API</span>
-          <h2 className="h2">Built to plug into a listing flow.</h2>
-          <p>One call before you open a market. Every number comes back with its source, slot and exactness.</p>
-        </div>
-        <div className="apis">
-          <div className="wide">
-            <h3>Gate API</h3>
-            <p>The cost of every attack path at 5, 10 and 25%, the verdict for your size, the largest safe size, and what flips the verdict.</p>
-            <h3>Verdicts on Solana</h3>
-            <p>Publish to devnet as an SPL Memo carrying the sha256 of the exact inputs. Re-hash the stored input to prove what was claimed, and when.</p>
-            <h3>Live price</h3>
-            <p>Candles from CoinGecko down to 15 s, and the on-chain spot price from the pool&apos;s reserves every 5 s.</p>
+        <div className="chap">
+          <div className="chap-idx">
+            <span>
+              <b>04</b> API
+            </span>
+            <span>live calls below</span>
           </div>
-          <div className="wide" style={{ padding: 16 }}>
-            <pre className="code">
-              <span className="c">{"// example response, 7 Dec 2026"}</span>
-              {"\n"}
-              <span className="k">GET</span> <span className="w">/api/gate</span>?pool=&lt;address&gt;&amp;profile=KEEPER_MEDIAN&amp;size=1000{"\n\n"}
-              {"{"}{"\n"}
-              {"  "}<span className="w">&quot;overall&quot;</span>: {"{"} &quot;verdict&quot;: <span className="k">&quot;WARN&quot;</span>, &quot;maxSafeUsd&quot;: &quot;471.2&quot; {"}"},{"\n"}
-              {"  "}<span className="w">&quot;perTarget&quot;</span>: [ … every path at 5, 10, 25% … ],{"\n"}
-              {"  "}<span className="w">&quot;input&quot;</span>: {"{"} &quot;pool&quot;: {"{"} &quot;baseReserve&quot;: {"{"}{"\n"}
-              {"      "}&quot;source&quot;: &quot;rpc&quot;, &quot;slot&quot;: 478412379, &quot;exactness&quot;: &quot;exact&quot; {"}"} {"}"} {"}"},{"\n"}
-              {"  "}<span className="w">&quot;assumptionsHash&quot;</span>: &quot;1bc639e9…0f82&quot;{"\n"}
-              {"}"}{"\n\n"}
-              <span className="k">GET</span>  <span className="w">/api/candles</span>?pool=…&amp;tf=15s|1m|5m|1h{"\n"}
-              <span className="k">GET</span>  <span className="w">/api/price</span>?pool=…{"\n"}
-              <span className="k">POST</span> <span className="w">/api/publish</span>?pool=…  <span className="c">{"// devnet SPL Memo"}</span>
-            </pre>
+          <h2 className="h2">One call before you open a market.</h2>
+          <p>Every number comes back with its source, slot and exactness. The panel below calls the live API for real coins.</p>
+          <div className="eps">
+            <code><b>GET</b>/api/gate</code>
+            <code><b>GET</b>/api/realtoken</code>
+            <code><b>GET</b>/api/candles</code>
+            <code><b>GET</b>/api/price</code>
+            <code><b>POST</b>/api/publish</code>
           </div>
         </div>
-      </section>
-
-      {/* ── closing ── */}
-      <section className="cta">
-        <h2 className="h2">Check a coin before you list it.</h2>
-        <p>Paste a token mint or a PumpSwap pool: every attack path, a verdict for your size, a live chart, and a record you can publish.</p>
-        <div className="ctaRow" style={{ marginTop: 28 }}>
-          <a className="mbtn" href="#check">
-            Open the command window <kbd>/</kbd>
-          </a>
-        </div>
+        {rows.length > 0 ? (
+          <ApiInAction coins={rows.slice(0, 4).map((r) => ({ address: r.address, symbol: r.symbol, image: r.image }))} />
+        ) : (
+          <div className="err">The live panel needs the board, which could not be loaded. No numbers are shown.</div>
+        )}
       </section>
     </main>
   );

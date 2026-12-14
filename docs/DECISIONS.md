@@ -267,4 +267,10 @@ Newest last. Each entry: what was decided, why, and what it replaced. Claude kee
   - **Home:** a command window (search the board and the newest pools, or paste an address) replaces TenMon's globe, ticker, sphere and accordion. The hero light is a gate (two beams and a lintel).
   - **Motion:** only for interaction. The blur-in reveals, glare sweep, marquee and auto-advancing accordion are removed.
   - **Logo:** a keycap holding a straight gate with two list rows (not the curved torii).
+  - **Second pass, same day** (user: the structure still looked like TenMon). Claude retracts "a layout unlike TenMon" for the first pass: it kept TenMon's headline, copy and section order (centered hero, two cards, three cards, tabbed API panel, board, who, CTA) and only changed colours. The home page now has:
+    - its own headline ("Before you list a coin, price the attack.");
+    - a left-aligned hero, with the gate of light on the right framing three live numbers;
+    - a two-pane app window (list and the selected coin's numbers);
+    - numbered chapters: 01 three steps with live numbers, 02 proof (proof pages next to a real `pnpm verify` run, shortened and labelled), 03 board, 04 API.
+    - The "who" grid, the bracket CTA and the live-prices card are gone.
   - **Fix found on the way:** `backdrop-filter` must come after `-webkit-backdrop-filter`, or the CSS minifier keeps only the prefixed one, which Chrome ignores.
