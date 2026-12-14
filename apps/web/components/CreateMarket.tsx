@@ -64,7 +64,7 @@ export function CreateMarket({ pool, symbol }: { pool: string; symbol: string })
         {busy ? "Sizing and opening…" : "Open a gated market"}
       </button>
       {res ? (
-        <p className="toast" style={{ color: res.ok ? "var(--fg)" : "var(--citrine)" }}>
+        <p className="toast" style={{ color: res.ok ? "var(--fg)" : "var(--blue)" }}>
           {res.text} {res.href ? <a href={res.href}>Open it →</a> : null}
         </p>
       ) : null}

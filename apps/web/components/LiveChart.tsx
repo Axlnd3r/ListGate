@@ -200,15 +200,15 @@ export function LiveChart({ pool, bands }: { pool: string; bands: Band[] }) {
       ) : (
         <svg ref={svgRef} className="chart" viewBox={`0 0 ${W} ${H}`} onPointerMove={onMove} onPointerLeave={() => setHover(null)} role="img" aria-label="Live price chart with manipulation bands">
           {[0.25, 0.5, 0.75].map((f) => (
-            <line key={f} x1={L} x2={W - R} y1={T + f * (H - T - B)} y2={T + f * (H - T - B)} stroke="#222" />
+            <line key={f} x1={L} x2={W - R} y1={T + f * (H - T - B)} y2={T + f * (H - T - B)} stroke="#1d1e21" />
           ))}
           {/* manipulation bands */}
           {inner.map((b) => {
             const p = ref * b.mult;
             return (
               <g key={b.label}>
-                <line x1={L} x2={W - R} y1={y(p)} y2={y(p)} stroke={b.up ? "#ff453a" : "#8a8a8a"} strokeOpacity={b.major ? 0.75 : 0.4} strokeDasharray="5 5" />
-                <text x={W - R + 8} y={y(p) + 4} fontSize="11.5" fill={b.up ? "#ff6b61" : "#9c9c9c"} fontFamily="var(--mono)">
+                <line x1={L} x2={W - R} y1={y(p)} y2={y(p)} stroke={b.up ? "#63a1ff" : "#8b8c8d"} strokeOpacity={b.major ? 0.75 : 0.4} strokeDasharray="5 5" />
+                <text x={W - R + 8} y={y(p) + 4} fontSize="11.5" fill={b.up ? "#8fbcff" : "#9c9c9d"} fontFamily="var(--mono)">
                   {b.label} · {b.cost}
                 </text>
               </g>
@@ -222,8 +222,8 @@ export function LiveChart({ pool, bands }: { pool: string; bands: Band[] }) {
             const bot = y(Math.min(c.o, c.c));
             return (
               <g key={c.t} opacity={hover === null || hover === i ? 1 : 0.55}>
-                <line x1={x(i)} x2={x(i)} y1={y(c.h)} y2={y(c.l)} stroke={upC ? "#3fd18b" : "#ff453a"} strokeWidth="1" />
-                <rect x={x(i) - bw / 2} y={top} width={bw} height={Math.max(1, bot - top)} fill={upC ? "#3fd18b" : "#ff453a"} />
+                <line x1={x(i)} x2={x(i)} y1={y(c.h)} y2={y(c.l)} stroke={upC ? "#63a1ff" : "#6a6b6c"} strokeWidth="1" />
+                <rect x={x(i) - bw / 2} y={top} width={bw} height={Math.max(1, bot - top)} fill={upC ? "#63a1ff" : "#6a6b6c"} />
               </g>
             );
           })}
@@ -232,7 +232,7 @@ export function LiveChart({ pool, bands }: { pool: string; bands: Band[] }) {
             <g>
               <line x1={L} x2={W - R} y1={y(ref)} y2={y(ref)} stroke="#f9f9f9" strokeWidth="1" strokeDasharray="2 3" />
               <rect x={W - R + 4} y={y(ref) - 11} width={R - 8} height={22} rx="3" fill="#f9f9f9" />
-              <text x={W - R + 12} y={y(ref) + 4} fontSize="12" fill="#111" fontFamily="var(--mono)" fontWeight="600">
+              <text x={W - R + 12} y={y(ref) + 4} fontSize="12" fill="#040506" fontFamily="var(--mono)" fontWeight="500">
                 {fmtPrice(ref)}
               </text>
             </g>
@@ -240,7 +240,7 @@ export function LiveChart({ pool, bands }: { pool: string; bands: Band[] }) {
           {hover !== null ? <line x1={x(hover)} x2={x(hover)} y1={T} y2={H - B} stroke="#f9f9f9" strokeOpacity="0.35" /> : null}
           {[0, Math.floor(n / 2), n - 1].map((i) =>
             series[i] ? (
-              <text key={i} x={x(i)} y={H - 8} fontSize="11" fill="#6e6e6e" textAnchor={i === 0 ? "start" : i === n - 1 ? "end" : "middle"} fontFamily="var(--mono)">
+              <text key={i} x={x(i)} y={H - 8} fontSize="11" fill="#6a6b6c" textAnchor={i === 0 ? "start" : i === n - 1 ? "end" : "middle"} fontFamily="var(--mono)">
                 {clock(series[i]!.t, tf)}
               </text>
             ) : null,

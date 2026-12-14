@@ -1,5 +1,5 @@
-.dec8 { max-width: 70rem; margin-inline: auto; overflow-wrap: anywhere; --case-candle: #8edcdc; --case-event: #f7aa78; }
-.dec8 h1, .dec8 h2 { letter-spacing: -.035em; }
+.dec8 { max-width: 70rem; margin-inline: auto; overflow-wrap: anywhere; --case-candle: #8b8c8d; --case-event: #63a1ff; }
+.dec8 h1, .dec8 h2 { letter-spacing: .004em; font-weight: 500; }
 .dec8 h1 { font-size: clamp(2rem, 5vw, 3.75rem); line-height: 1.08; }
 .dec8 p, .dec8 figcaption { max-width: 78ch; margin-block: .75rem; }
 .dec8 a { text-decoration: underline; text-underline-offset: .18em; }
@@ -14,7 +14,7 @@
 .case-market > ul li { margin-block: .65rem; }
 .case-timeline { list-style: none; padding-left: .9rem; border-left: 2px solid var(--case-event); }
 .case-timeline li { padding: .6rem 0 1.2rem; scroll-margin-top: 6rem; }
-.case-timeline dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .7rem; padding: .8rem; background: var(--panel, #202022); }
+.case-timeline dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .7rem; padding: .8rem; background: var(--panel, var(--obsidian)); }
 .case-timeline dt { color: var(--muted); font-size: .82rem; }
 .case-timeline dd { margin: 0; font-variant-numeric: tabular-nums; }
 .dec8 figure { margin: 0; }

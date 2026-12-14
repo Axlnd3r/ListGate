@@ -11,8 +11,8 @@ const TARGETS = [500, 1000, 2500];
 const CURVE = [50, 100, 200, 300, 500, 750, 1000, 1500, 2000, 2500, 3500, 5000];
 const PROFILES: ProfileKind[] = ["KEEPER_MEDIAN", "SPOT_AT_READ", "RESOLVER_MEDIAN"];
 // Single-accent chart: the active oracle is red, the others are grey; the prize line is white.
-const ACTIVE = "#ff453a";
-const IDLE = "#565656";
+const ACTIVE = "#63a1ff";
+const IDLE = "#454647";
 const COLORS: Record<ProfileKind, string> = { KEEPER_MEDIAN: IDLE, SPOT_AT_READ: IDLE, RESOLVER_MEDIAN: IDLE };
 const PATH_LABEL: Record<string, string> = {
   A_ATOMIC_BUNDLE: "Atomic bundle",
@@ -218,18 +218,18 @@ function Chart({ curves, active, prizePerMove }: { curves: Record<ProfileKind, n
         </defs>
         {ticksY.map((v) => (
           <g key={v}>
-            <line x1={L} x2={W - R} y1={ly(v)} y2={ly(v)} stroke="#242424" />
-            <text x={L - 8} y={ly(v) + 4} fill="#6e6e6e" fontSize="11" textAnchor="end" fontFamily="Inter, sans-serif">
+            <line x1={L} x2={W - R} y1={ly(v)} y2={ly(v)} stroke="#1d1e21" />
+            <text x={L - 8} y={ly(v) + 4} fill="#6a6b6c" fontSize="11" textAnchor="end" fontFamily="var(--mono)">
               {usd(new D(v))}
             </text>
           </g>
         ))}
         {ticksX.map((u) => (
-          <text key={u} x={lx(u)} y={H - 10} fill="#6e6e6e" fontSize="11" textAnchor="middle" fontFamily="Inter, sans-serif">
+          <text key={u} x={lx(u)} y={H - 10} fill="#6a6b6c" fontSize="11" textAnchor="middle" fontFamily="var(--mono)">
             {u * 100}%
           </text>
         ))}
-        <path d={underPrize} fill="rgba(255,69,58,0.16)" clipPath="url(#above)" />
+        <path d={underPrize} fill="rgba(99,161,255,0.14)" clipPath="url(#above)" />
         {PROFILES.filter((k) => k !== active).map((k) => (
           <path key={k} d={line(curves[k])} fill="none" stroke={IDLE} strokeWidth="1.5" strokeOpacity="0.9" strokeDasharray="4 4" />
         ))}

@@ -1,6 +1,6 @@
 "use client";
 // "Token prices" widget: the board's coins with a live spot price (on-chain reserves, every 8 s)
-// and CoinGecko's 24 h change. A changed price flashes green or red. Rows open the coin's page.
+// and CoinGecko's 24 h change. A changed price flashes blue (up) or gray (down). Rows open the coin's page.
 import { useEffect, useRef, useState } from "react";
 import { fmtPrice } from "./LiveChart";
 
@@ -61,7 +61,7 @@ export function LivePrices({ rows }: { rows: PriceRow[] }) {
           <a key={r.address} href={`/pool/${r.address}`} className={flash[r.address] ? `fl-${flash[r.address]}` : ""}>
             {r.image ? <img src={r.image} alt="" /> : <span className="ph" />}
             <span className="nm">{r.symbol}</span>
-            <span className="rt">
+            <span className="pr-rt">
               {ch !== null ? (
                 <span className={`ch ${ch >= 0 ? "up" : "dn"}`}>
                   {ch >= 0 ? "↗" : "↘"}

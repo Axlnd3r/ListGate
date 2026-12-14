@@ -97,7 +97,7 @@ export function TamperButton({ kind, memoText, canonical }: { kind: RecordKind; 
         Change one number in the stored input by +1% and re-run it here, in your browser. Nothing is written.
       </p>
       <button className="btn" onClick={run}>Tamper with one number</button>
-      {out?.error ? <p className="toast" style={{ color: "var(--citrine)" }}>Could not tamper: {out.error}</p> : null}
+      {out?.error ? <p className="toast" style={{ color: "var(--blue)" }}>Could not tamper: {out.error}</p> : null}
       {out && !out.error ? (
         <div className="toast">
           <p style={{ margin: "0 0 8px" }}>
@@ -107,7 +107,7 @@ export function TamperButton({ kind, memoText, canonical }: { kind: RecordKind; 
           <div className="kv"><span className="muted">Changed</span><span className="mono xs">{out.field}</span></div>
           <div className="kv"><span className="muted">From → to</span><span className="mono xs" style={{ wordBreak: "break-all" }}>{out.before} → {out.after}</span></div>
           <div className="kv"><span className="muted">Hash on chain</span><span className="mono xs" style={{ wordBreak: "break-all" }}>{out.onChainHash}</span></div>
-          <div className="kv"><span className="muted">Hash of the fake</span><span className="mono xs" style={{ wordBreak: "break-all", color: "var(--citrine)" }}>{out.tamperedHash}</span></div>
+          <div className="kv"><span className="muted">Hash of the fake</span><span className="mono xs" style={{ wordBreak: "break-all", color: "var(--blue)" }}>{out.tamperedHash}</span></div>
           {out.trusted.length > 0 ? (
             <>
               <p className="xs muted" style={{ margin: "12px 0 4px" }}>Had anyone trusted the fake input, it would have said:</p>
@@ -116,7 +116,7 @@ export function TamperButton({ kind, memoText, canonical }: { kind: RecordKind; 
                   <thead><tr><th>Value</th><th>Real input</th><th>Fake input</th></tr></thead>
                   <tbody>
                     {out.trusted.map((t) => (
-                      <tr key={t.name}><td>{t.name}</td><td className="mono">{t.real ?? "—"}</td><td className="mono" style={{ color: t.real !== t.fake ? "var(--citrine)" : undefined }}>{t.fake ?? "—"}</td></tr>
+                      <tr key={t.name}><td>{t.name}</td><td className="mono">{t.real ?? "—"}</td><td className="mono" style={{ color: t.real !== t.fake ? "var(--blue)" : undefined }}>{t.fake ?? "—"}</td></tr>
                     ))}
                   </tbody>
                 </table>
